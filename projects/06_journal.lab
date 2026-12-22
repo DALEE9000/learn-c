@@ -1,0 +1,107 @@
+@Crash recovery journal¦10,23¦This key-value store models persistent media with a byte array. Commands set a key (S key value), delete it (D key), simulate an unfinished write (X key value), corrupt the last record (C) or restart (R). There are eight keys and eight record slots.
+>S 2 10 S 2 20 X 2 30 R S 1 5
+>S 0 0 S 3 9 D 3 R S 7 255
+>S 4 1 S 4 2 C R
+>S 0 1 S 1 2 S 2 3 S 3 4 S 4 5 S 5 6 S 6 7 S 7 8 S 0 4 R
+#include <stdio.h>
+#include <stdbool.h>
+#include <stdint.h>
+#include <string.h>
+
+enum { KEYS=8, WIDTH=5, CAPACITY=8, COMMITTED=0xa5 };
+enum { OP, KEY, VALUE, CHECK, MARK };
+typedef struct {
+    uint8_t data[CAPACITY * WIDTH];
+    size_t used;
+} Log;
+typedef struct {
+    bool present[KEYS];
+    uint8_t value[KEYS];
+} Table;
+
+# Storage geometry¦A fixed record size simplifies recovery. Four bytes hold the operation, key, value and check. The last byte records whether the write finished. Keep offsets independent of compiler padding.¦You specified a persistent format byte by byte. Another implementation can read it without knowing your structs.
+static uint8_t *record(Log *log, size_t index) {
+?Translate an index¦The first record occupies byte offsets zero through four. Every index after it advances by five bytes. The caller checks capacity before requesting storage.¦Return the start of record index using WIDTH.¦data index WIDTH *
+    return «log->data↦log->data + index * WIDTH»;
+}
+
+static uint8_t check(const uint8_t *r) {
+?Protect record metadata¦A checksum over the value alone misses a change to its key or operation. This small XOR is suitable for the single-bit test below but misses some paired changes.¦XOR OP, KEY and VALUE together.¦OP KEY VALUE ^
+    return «r[VALUE]↦r[OP] ^ r[KEY] ^ r[VALUE]»;
+}
+
+# Append-only writes¦Appending preserves old values until a replacement becomes durable. Reserving the slot and committing it are separate decisions. A real storage engine also needs device-specific write ordering and flush guarantees.¦You designed a commit point that recovery code can recognize.
+static bool append(Log *log, char op, int key, int value, bool finish) {
+?Enforce log capacity¦The final legal index is one less than capacity. Refuse a new record before calculating its pointer. This model requests maintenance when space runs out.¦Return false once used reaches CAPACITY.¦used CAPACITY
+    if («log->used >= CAPACITY-1↦log->used >= CAPACITY») return false;
+    uint8_t *r=record(log,log->used);
+    r[MARK]=0;
+    r[OP]=(uint8_t)op;
+    r[KEY]=(uint8_t)key;
+    r[VALUE]=(uint8_t)value;
+    r[CHECK]=check(r);
+    if (!finish) return false;
+?Publish last¦The validity marker is written after the checksum. A power loss before the marker leaves an incomplete tail that a scanner can ignore. In this simulation each byte store completes independently.¦Set the MARK byte to COMMITTED.¦MARK COMMITTED =
+    «r[MARK]=1;↦r[MARK]=COMMITTED;»
+    ++log->used;
+    return true;
+}
+
+# Materialized state¦The byte log is the history. The table contains just the latest known value for each key. A deletion needs a record of its own or an older value could reappear after restart.¦You separated what happened from what the device should report now.
+static void apply(Table *t, const uint8_t *r) {
+    int k=r[KEY];
+?Represent deletion¦A value of zero is a legitimate measurement. Keep a separate presence bit so deletion can never be confused with writing zero. The letter S represents a set operation.¦Set present for key k only when OP equals S.¦OP == 'S'
+    t->present[k]=«true↦r[OP]=='S'»;
+?Update the correct key¦Replay may encounter several versions of one key. Assigning the latest record’s value replaces the previous version. A deleted key may retain stale bytes because the presence flag gates every read.¦Copy the record’s VALUE field into the selected slot.¦r VALUE
+    t->value[k]=«r[KEY]↦r[VALUE]»;
+}
+
+# Recovery scanning¦After a restart the in-memory cursor has no authority. Walk from the beginning until a marker, range check or integrity check fails. This policy retains the longest valid prefix.¦You can reconstruct state after losing all volatile metadata.
+static void recover(Log *log, Table *t) {
+    memset(t,0,sizeof *t);
+    log->used=0;
+    while (log->used < CAPACITY) {
+        uint8_t *r=record(log,log->used);
+?Recognize a torn tail¦A written checksum alone does not prove that the record committed. A restart after X should keep the last completed value. Apply takes only validated records.¦Stop when MARK differs from COMMITTED.¦MARK != COMMITTED
+        if («r[OP]==0↦r[MARK]!=COMMITTED») break;
+?Validate a record¦A corrupted key must never become an array index. Even an in-range key can be wrong, so the integrity check is a separate test. Command C changes a value after its checksum was calculated.¦Reject an out-of-range key or a mismatched checksum.¦KEY KEYS || CHECK check !=
+        if («r[KEY]>=KEYS↦r[KEY]>=KEYS || r[CHECK]!=check(r)») break;
+        apply(t,r);
+        ++log->used;
+    }
+}
+
+# Failure injection¦Use deterministic failures to examine each restart path. X simulates losing the final commit byte. C simulates corrupt data in a previously committed slot.¦You made recovery failures reproducible instead of waiting for a real outage.
+static void damage(Log *log) {
+    if (!log->used) return;
+?Choose the latest record¦The next free slot has index used. Select its predecessor so a following restart encounters an actual corrupted record. The early return prevents unsigned underflow.¦Find the final committed record using used minus one.¦used -
+    uint8_t *last=record(log,«0↦log->used-1»);
+?Simulate a media error¦The check byte must retain the old value for the scanner to notice the corruption. Flip one data bit after a successful write.¦Toggle bit zero of VALUE using XOR.¦VALUE ^=:^
+    «(void)last;↦last[VALUE]^=1;»
+}
+
+# Command transactions¦The command loop decides when to make a write visible. The report after a final restart reveals only durable history. Replaying twice should leave the same state.¦You have a testable persistence model. A useful next experiment is compaction into a second bank.
+int main(void) {
+    Log log={0};
+    Table table={0};
+    char op;
+    while (scanf(" %c",&op)==1) {
+        if (op=='R') { recover(&log,&table); continue; }
+        if (op=='C') { damage(&log); continue; }
+        int k, v=0;
+        if (scanf("%d",&k)!=1 || k<0 || k>=KEYS) return 1;
+        if (op!='D' && scanf("%d",&v)!=1) return 1;
+        if (v<0 || v>255 || (op!='S' && op!='D' && op!='X')) return 1;
+?Choose the commit policy¦X uses the same payload layout as S but must skip the final write. A completed delete is as durable as any other operation.¦Set finish to false only for X.¦op != 'X'
+        bool finish=«true↦op!='X'»;
+        if (append(&log,op=='X'?'S':op,k,v,finish))
+            apply(&table,record(&log,log.used-1));
+    }
+    recover(&log,&table);
+    printf("used=%zu",log.used);
+    for (int i=0;i<KEYS;i++) {
+?Report live entries¦Check the presence flag rather than guessing from the value. This preserves a live zero reading and excludes a deleted record even if its old bytes remain.¦Print entries only when table.present is true at i.¦table present i
+        if («table.value[i]↦table.present[i]») printf(" %d=%d",i,table.value[i]);
+    }
+    putchar('\n');
+}

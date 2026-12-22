@@ -1,0 +1,106 @@
+@Software rasterizer¦8,12,53¦Draw colored triangles into a tiny 12 by 8 framebuffer. Each input line supplies three x,y vertices, a depth from 0 to 99 and a one-character ink. Coordinates are integers in the range minus 64 through 64. Smaller depths are closer to the viewer.
+>1 1 10 1 5 7 8 A
+>0 0 8 7 10 0 9 A§3 2 11 2 7 6 2 B
+>-3 2 6 2 2 10 7 X
+>1 1 2 2 3 3 1 K
+#include <stdio.h>
+#include <stdbool.h>
+
+enum { WIDTH=12, HEIGHT=8, STRIDE=16 };
+typedef struct { int x,y; } Point;
+typedef struct { Point a,b,c; int depth; char ink; } Triangle;
+typedef struct {
+    char color[HEIGHT*STRIDE];
+    int depth[HEIGHT*STRIDE];
+} Surface;
+
+# Framebuffer addressing¦The display shows twelve columns but reserves sixteen bytes for each color row. The extra padding models hardware with a fixed row alignment. Width and stride answer different questions.¦You can reason about a display that pads the end of each scanline.
+static int offset(int x, int y) {
+?Compute a row address¦Each step down skips an entire stored row. The fourth visible pixel on the second row sits at offset nineteen. A contiguous-width formula would point into the previous row’s padding.¦Compute the row-major offset with STRIDE and x.¦STRIDE y x * +
+    return «y*WIDTH+x↦y*STRIDE+x»;
+}
+
+static void clear(Surface *s) {
+    for (int i=0;i<HEIGHT*STRIDE;i++) {
+        s->color[i]='.';
+?Initialize depth¦The first valid fragment must always beat the background. The allowed depths end at 99. Use a larger sentinel so even the farthest legal surface can be drawn.¦Set the depth at i to 100.¦depth i 100
+        «s->depth[i]=0;↦s->depth[i]=100;»
+    }
+}
+
+# Oriented edges¦The two-dimensional cross product tells which side of a directed edge contains a sample. Its sign flips when the endpoints exchange places. Zero means the points are collinear.¦You converted geometric orientation into a signed integer calculation.
+static int edge(Point a, Point b, Point p) {
+    int dx=b.x-a.x;
+    int dy=b.y-a.y;
+?Form a relative vector¦The tested sample must use the same origin as the edge vector. Translating the whole scene should never change the relative orientation. Subtract a from p in both coordinates.¦Compute the horizontal displacement of p relative to a.¦p a x -
+    int px=«p.x↦p.x-a.x»;
+    int py=p.y-a.y;
+?Evaluate a determinant¦The product dx times py measures one rectangle. Subtract the rectangle dy times px to obtain an oriented area. A horizontal edge provides a quick sign check.¦Return dx times py minus dy times px.¦dx dy px py - *
+    return «dx*py↦dx*py-dy*px»;
+}
+
+# Coverage and winding¦A point inside a nondegenerate triangle lies on the same side of all three directed edges. Accept either orientation and include edges in this teaching rasterizer. Shared-edge tie rules can be refined later.¦You made coverage independent of vertex ordering.
+static bool inside(Triangle t, Point p) {
+    int a=edge(t.a,t.b,p);
+    int b=edge(t.b,t.c,p);
+?Close the polygon¦The third segment returns from the last vertex to the first. Reversing just this edge makes its sign disagree with the other two for interior points.¦Call edge from t.c to t.a for p.¦edge c a p
+    int c=«edge(t.a,t.c,p)↦edge(t.c,t.a,p)»;
+    bool positive=a>=0 && b>=0 && c>=0;
+?Accept reverse winding¦Reversing the order of all vertices reverses every sign. Keep the nonnegative case and add the all-nonpositive case. A zero on one edge is allowed.¦Accept positive or all three edge values at most zero.¦positive || && <=
+    return «positive↦positive || (a<=0 && b<=0 && c<=0)»;
+}
+
+# Depth buffering¦More than one triangle may cover a pixel. A depth comparison before writing keeps the nearest one. For an exact tie we retain the first fragment.¦You made overlapping surfaces predictable without sorting every triangle.
+static void fragment(Surface *s, Triangle t, int x, int y) {
+    int i=offset(x,y);
+?Reject hidden fragments¦An arriving depth larger than the stored depth lies farther away. Updating just the ink in that case would disagree with the retained depth. Return before either write.¦Skip an incoming depth at least as large as the stored depth.¦depth >=:<=
+    if («t.depth==s->depth[i]↦t.depth>=s->depth[i]») return;
+?Commit the visible pair¦Future fragments compare against the winning depth. Forgetting the update makes every later triangle appear closer than the background. Keep both arrays synchronized.¦Store the winning depth at i before writing ink.¦depth i t =
+    «(void)i;↦s->depth[i]=t.depth;»
+    s->color[i]=t.ink;
+}
+
+static int min3(int a,int b,int c) {
+    int m=a<b?a:b;
+    return m<c?m:c;
+}
+static int max3(int a,int b,int c) { return -min3(-a,-b,-c); }
+
+# Screen clipping¦A bounding box limits expensive inside tests. Clip its ends to the valid pixel domain before indexing the framebuffer. A triangle completely offscreen should execute no fragment writes.¦You bounded both the amount of work and the range of possible writes.
+static void draw(Surface *s, Triangle t) {
+?Discard degenerate geometry¦When the three vertices are collinear the signed area is zero. There is no triangle interior, even if samples on the line satisfy the three weak inequalities.¦Return immediately when the triangle’s signed area is zero.¦edge return if
+    «(void)t;↦if (edge(t.a,t.b,t.c)==0) return;»
+    int left=min3(t.a.x,t.b.x,t.c.x);
+    int right=max3(t.a.x,t.b.x,t.c.x);
+    int top=min3(t.a.y,t.b.y,t.c.y);
+    int bottom=max3(t.a.y,t.b.y,t.c.y);
+    if (top<0) top=0;
+    if (bottom>=HEIGHT) bottom=HEIGHT-1;
+    if (left<0) left=0;
+?Clamp an inclusive bound¦The loop includes the right endpoint. The highest valid x coordinate is one below the display width. A negative right endpoint naturally leaves an empty interval after left is clamped.¦Limit right to WIDTH minus one when it reaches WIDTH.¦right WIDTH - if
+    «if (right>=WIDTH) right=0;↦if (right>=WIDTH) right=WIDTH-1;»
+    for (int y=top;y<=bottom;y++)
+        for (int x=left;x<=right;x++)
+            if (inside(t,(Point){x,y})) fragment(s,t,x,y);
+}
+
+# Rendering a scene¦Parse complete draw commands before touching the scene. The output stage exposes only visible color bytes, leaving internal padding and the depth buffer private.¦You built a CPU graphics pipeline from coordinates to visible pixels. Try crossing two triangles at different depths.
+int main(void) {
+    Surface screen;
+    clear(&screen);
+    Triangle t;
+    while (scanf("%d%d%d%d%d%d%d %c",&t.a.x,&t.a.y,&t.b.x,&t.b.y,
+                 &t.c.x,&t.c.y,&t.depth,&t.ink)==8) {
+        if (t.depth<0 || t.depth>=100) return 1;
+        Point v[]={t.a,t.b,t.c};
+        for (int i=0;i<3;i++)
+            if (v[i].x < -64 || v[i].x>64 || v[i].y < -64 || v[i].y>64) return 1;
+?Composite the scene¦A draw call mutates shared color and depth arrays. Clearing between calls would discard earlier geometry. The triangle can be passed by value because it is a small immutable command.¦Draw t into the existing screen by address.¦draw & screen t
+        «(void)t;↦draw(&screen,t);»
+    }
+    for (int y=0;y<HEIGHT;y++) {
+?Present the visible span¦Output begins at column zero and ends after WIDTH characters. Printing STRIDE bytes would reveal four extra characters each row. No terminating zero is required for fwrite.¦Write WIDTH bytes of the color row starting at offset zero for y.¦fwrite WIDTH color offset y
+        «fwrite(screen.color,1,WIDTH,stdout);↦fwrite(screen.color+offset(0,y),1,WIDTH,stdout);»
+        putchar('\n');
+    }
+}

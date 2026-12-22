@@ -1,0 +1,94 @@
+@Binary wire protocol¦8,17¦Two boards exchange frames containing a version, channel, sequence number, signed measurement and integrity check. The sender and receiver share a specification, while their native struct layouts may differ.
+>3 258 -47 0
+>0 0 0 1
+>15 65535 32767 0
+>4 85 -32768 0
+>16 5 9 0
+#include <stdio.h>
+#include <stdint.h>
+#include <stdbool.h>
+
+enum { VERSION = 2, PAYLOAD = 5, FRAME = 7 };
+typedef struct {
+    uint8_t channel;
+    uint16_t seq;
+    int reading;
+} Sample;
+
+# Network byte order¦Our protocol sends the high byte first. Derive byte order from the contract, even when sender and receiver currently run on the same machine.¦You made two different CPU layouts agree on a wire representation.
+static void put16(uint8_t *p, uint16_t x) {
+?Serialize a word¦For 258 the high byte is one and the low byte is two. Converting directly to a byte retains only the low eight bits. Move the upper part down before narrowing.¦Shift x to write its most significant byte first.¦x >>
+    p[0] = «(uint8_t)x↦(uint8_t)(x >> 8)»;
+    p[1] = (uint8_t)x;
+}
+
+static uint16_t get16(const uint8_t *p) {
+?Reassemble a word¦The high byte counts groups of 256. Cast before shifting to make the unsigned arithmetic explicit. OR works because the two fields occupy disjoint positions.¦Combine both bytes with a shift and bitwise OR.¦p >>:<< |
+    return «p[1]↦((unsigned)p[0] << 8) | p[1]»;
+}
+
+# CRC shift registers¦This CRC uses a 16-bit state, initial value 0xffff, polynomial 0x1021 and most-significant bit first. It detects accidental corruption. A sender able to change bytes can also recompute it.¦You traced a polynomial calculation one bit at a time. Try changing a single byte and watching the check value.
+static uint16_t crc16(const uint8_t *p, size_t n) {
+    uint16_t crc = 0xffff;
+    while (n--) {
+?Mix the next byte¦The next eight steps consume the top of the register. Place the incoming byte there using XOR. Mixing at the low end implements a different recurrence.¦XOR the next byte into the high half and advance p.¦crc ^=:^ p ++ <<
+        «crc ^= *p++;↦crc ^= (uint16_t)*p++ << 8;»
+        for (int bit = 0; bit < 8; ++bit) {
+?Apply feedback¦Save the top bit before the shift loses it. The new register receives polynomial feedback only when that bit was one. Assignment to uint16_t discards the overflow bit.¦Apply the polynomial through XOR when high is set.¦high crc ^=:^
+            bool high = (crc & 0x8000u) != 0;
+            crc <<= 1;
+            «(void)high;↦if (high) crc ^= 0x1021u;»
+        }
+    }
+    return crc;
+}
+
+# Versioned headers¦The upper nibble identifies the packet format. The lower nibble selects one of sixteen channels. Do not let an unchecked field silently overwrite its neighbor.¦You designed a header that leaves room for the next protocol revision.
+static void encode(uint8_t *p, Sample s) {
+?Pack the header¦Version two and channel three must produce hexadecimal 23. Work from the low nibble upward, checking which four bits each input owns.¦Shift VERSION four places and OR in the validated channel.¦VERSION channel << |
+    p[0] = «s.channel↦(VERSION << 4) | s.channel»;
+    put16(p + 1, s.seq);
+    put16(p + 3, (uint16_t)s.reading);
+?Cover the right bytes¦A check value written at the end of the payload must depend on every preceding payload byte. Including its own uninitialized output slots would make encoding unpredictable.¦Call crc16 on exactly PAYLOAD bytes starting at p.¦crc16 p PAYLOAD
+    put16(p + PAYLOAD, «crc16(p, 2)↦crc16(p, PAYLOAD)»);
+}
+
+# Signed wire values¦The protocol assigns a signed value to every 16-bit pattern using two’s complement. Decode in a wider signed int so the intermediate calculation can represent every case.¦You handled negative measurements without relying on a pointer cast or the host’s byte order.
+static int signed16(uint16_t bits) {
+?Locate the sign threshold¦The first negative pattern has only bit fifteen set. Compare 32767 with 32768 and observe the discontinuity when the high bit changes.¦Use a mask to test bit fifteen of bits.¦bits &
+    bool negative = «bits > 50000↦(bits & 0x8000u) != 0»;
+?Recover a negative measurement¦Unsigned 65535 represents minus one. The entire negative range is offset by one full 16-bit cycle. Casting to int first avoids unsigned subtraction on this target.¦Subtract one full cycle from bits for negative patterns.¦bits -
+    if (negative) return «-(int)bits↦(int)bits - 65536»;
+    return bits;
+}
+
+# Defensive decoding¦A receiver sees bytes before it knows whether a frame is trustworthy. Check length, version and integrity before publishing any decoded fields.¦You separated well-formed data from data that merely fits into memory.
+static bool decode(const uint8_t *p, size_t n, Sample *out) {
+    if (n != FRAME || (p[0] >> 4) != VERSION) return false;
+?Verify integrity¦The stored CRC occupies two bytes following the payload. Decode that field with the same byte order used by the encoder. Changing a payload bit after transmission must invalidate the sample.¦Compare the stored check word with a fresh CRC over the payload.¦get16 crc16 PAYLOAD !=
+    if («false↦get16(p + PAYLOAD) != crc16(p, PAYLOAD)») return false;
+?Unpack the channel¦The version has already been checked. Allowing its bits into the channel would turn channel three into channel 35. Keep only the lowest four bits.¦Mask the channel field from the first byte.¦p &
+    out->channel = «p[0]↦p[0] & 0x0f»;
+    out->seq = get16(p + 1);
+    out->reading = signed16(get16(p + 3));
+    return true;
+}
+
+# Protocol regression tests¦A round trip can pass even when encoder and decoder share the same mistake. Log the actual frame in hex so an independent implementation can compare byte for byte.¦You tested both successful delivery and failure. Keep a known-good frame to catch future regressions.
+int main(void) {
+    unsigned channel, seq;
+    int value, corrupt;
+    if (scanf("%u%u%d%d", &channel, &seq, &value, &corrupt) != 4) return 1;
+?Check before narrowing¦Casting a large channel into uint8_t can erase evidence that the input was invalid. Apply the wire limits to the original wider values.¦Reject channels above 15 or sequence numbers above 65535 before encoding.¦channel seq ||
+    if («channel > 255↦channel > 15 || seq > 65535») { puts("range"); return 0; }
+    if (value < -32768 || value > 32767) return 1;
+    uint8_t frame[FRAME] = {0};
+    Sample s = { channel, seq, value };
+    encode(frame, s);
+?Inject one bit error¦The test flag models a bit changing after the sender calculated the CRC. Flip only bit zero of byte three. Recomputing the checksum afterwards would erase the evidence.¦Toggle the lowest bit of frame[3] with XOR when corrupt is true.¦corrupt frame ^=:^
+    «(void)corrupt;↦if (corrupt) frame[3] ^= 1u;»
+    for (int i = 0; i < FRAME; ++i) printf("%02X", (unsigned)frame[i]);
+    Sample result;
+    if (!decode(frame, FRAME, &result)) puts(" invalid");
+    else printf(" ch=%d seq=%d v=%d\n", result.channel, result.seq, result.reading);
+}

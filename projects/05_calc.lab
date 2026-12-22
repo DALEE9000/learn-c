@@ -1,0 +1,112 @@
+@Expression language¦3,4,16¦Build a tiny configuration calculator using recursive descent. Follow the cursor through numbers, parentheses, products and sums. This language accepts nonnegative integer literals and bounds intermediate results to one million in magnitude.
+>2+3*4
+>(10 - 2) / 4
+>17-5-3
+>10/(3-3)
+>12xyz
+>1000*1000+1
+#include <stdio.h>
+#include <ctype.h>
+#include <stdbool.h>
+
+typedef struct {
+    const char *text;
+    size_t pos;
+    int depth;
+    const char *error;
+} Parser;
+
+# Parser state¦A cursor points at the next unconsumed byte. Every successful match must advance it. A failed optional match must leave the token available for the next grammar rule.¦You gave every parsing function the same simple contract for consuming input.
+static char peek(Parser *p) {
+?Skip whitespace¦A space separates tokens but does not change the result. Centralize whitespace handling so every caller sees the same next token. The zero terminator is not whitespace.¦Advance pos while isspace recognizes the current byte.¦while isspace pos ++
+    «if (p->text[p->pos]==' ') ++p->pos;↦while (isspace((unsigned char)p->text[p->pos])) ++p->pos;»
+    return p->text[p->pos];
+}
+
+static bool accept(Parser *p, char expected) {
+?Match without backtracking¦A sum rule may ask about a plus before trying a minus. If the first failed comparison consumes the minus, the second has nothing to match.¦Return false when peek differs from expected.¦peek expected !=
+    if («p->text[p->pos] != expected↦peek(p) != expected») return false;
+    ++p->pos;
+    return true;
+}
+
+# Diagnostics and limits¦Parsing and evaluating in one pass is convenient for a calculator. Retain the first error so a later failure cannot obscure where the original problem occurred.¦You made failure a defined result of the language.
+static int fail(Parser *p, const char *why) {
+?Keep the first failure¦A bad subexpression can also produce an unmatched parenthesis higher in the call stack. Save the first useful reason and let callers inspect it while unwinding.¦Assign why only when no error was recorded yet.¦error if why
+    «p->error=why;↦if (!p->error) p->error=why;»
+    return 0;
+}
+
+static int bounded(Parser *p, long long value) {
+?Check the evaluation range¦Inputs up to a million can have products near a trillion. A long long temporary makes that multiplication representable. Only narrow after checking both ends of the allowed interval.¦Reject values below negative one million or above positive one million.¦value || < >
+    if («value > 1000000↦value < -1000000 || value > 1000000») return fail(p,"range");
+    return (int)value;
+}
+
+static int expression(Parser *p);
+
+# Parentheses and nesting¦An atom is either a number or a parenthesized expression. Entering parentheses reuses the entire grammar. A depth limit prevents a pathological input from consuming the stack.¦You used recursion to model a genuinely nested language.
+static int atom(Parser *p) {
+    if (accept(p,'(')) {
+        if (++p->depth > 16) return fail(p,"depth");
+?Delegate a nested expression¦The call returns when it sees a token that cannot continue an expression. That leaves the closing parenthesis for this function to consume. Forgetting to decrease depth also penalizes later independent groups.¦Parse the parenthesized value by calling expression with p.¦expression p
+        int value=«0↦expression(p)»;
+        --p->depth;
+        if (!accept(p,')')) return fail(p,"expected )");
+        return value;
+    }
+    if (!isdigit((unsigned char)peek(p))) return fail(p,"number expected");
+    int value=0;
+    while (!p->error && isdigit((unsigned char)p->text[p->pos])) {
+        int digit=p->text[p->pos++]-'0';
+?Consume a decimal literal¦Only adjacent digits form one token. Reading through peek inside the loop would silently combine numbers separated by spaces. Each digit shifts the previous prefix one decimal place.¦Call bounded on ten times value plus digit.¦bounded value * digit +
+        value=«digit↦bounded(p,10LL*value+digit)»;
+    }
+    return value;
+}
+
+# Multiplicative precedence¦The product rule consumes a chain of atoms before returning. That is why the three and four in 2+3*4 are grouped together even though addition appears first.¦You encoded precedence in the structure of the call graph.
+static int product(Parser *p) {
+    int acc=atom(p);
+    while (!p->error) {
+        if (accept(p,'*')) {
+            int rhs=atom(p);
+?Widen before multiplying¦Casting the result of a multiplication cannot fix an overflow that already happened. Promote the first operand so the operation itself takes place in the wider type.¦Multiply acc by rhs as long long, then pass it through bounded.¦bounded long acc * rhs
+            acc=«rhs↦bounded(p,(long long)acc*rhs)»;
+        } else if (accept(p,'/')) {
+            int rhs=atom(p);
+?Stop before dividing¦A zero divisor may come from an expression such as three minus three. Inspect the evaluated value before the CPU is asked to divide.¦Use fail with the message zero and return on a zero divisor.¦if rhs return fail
+            «if (!rhs) return 0;↦if (!rhs) return fail(p,"zero");»
+            acc/=rhs;
+        } else break;
+    }
+    return acc;
+}
+
+# Additive precedence¦An iterative loop folds terms from the left. Subtracting three from seventeen minus five should give nine. Right-recursive subtraction would group the operands differently.¦You can now predict both grouping and evaluation order in your own language.
+static int expression(Parser *p) {
+?Start with a product¦A complete expression can consist of just a product. Reading a single atom here would leave a multiplication operator for a rule that cannot handle it.¦Initialize acc by parsing one product.¦product p
+    int acc=«atom(p)↦product(p)»;
+    while (!p->error) {
+        char op=peek(p);
+        if (op!='+' && op!='-') break;
+        ++p->pos;
+        int rhs=product(p);
+?Fold left¦The accumulator is the value of everything consumed to the left of the current operator. For subtraction, preserve operand order. All intermediate sums fit in int under this language’s range policy.¦Select addition or subtraction with a conditional expression using op.¦op ? acc rhs + -
+        acc=bounded(p,«acc+rhs↦op=='+' ? acc+rhs : acc-rhs»);
+    }
+    return acc;
+}
+
+# Whole input validation¦Successfully parsing a prefix does not mean the whole command is valid. A configuration tool must refuse accidental trailing text and report a location a human can find.¦You built a working language front end. Try adding a unary minus rule as your next independent feature.
+int main(void) {
+    char line[256];
+    if (!fgets(line,sizeof line,stdin)) return 1;
+    Parser p={.text=line};
+    int answer=expression(&p);
+?Reject trailing tokens¦The cursor can stop at a letter or an extra closing parenthesis. Use peek to skip trailing whitespace before deciding whether meaningful text remains.¦Report trailing when peek finds any extra byte.¦peek & fail
+    «(void)peek(&p);↦if (peek(&p)) fail(&p,"trailing");»
+?Report a human column¦The parser stores a zero-based offset into an ASCII line. A reader usually counts the first character as column one. Convert at the display boundary only.¦Show the cursor position as a one-based column.¦pos +
+    if (p.error) printf("%s at %zu\n",p.error,«p.pos↦p.pos+1»);
+    else printf("%d\n",answer);
+}

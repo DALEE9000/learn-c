@@ -1,0 +1,96 @@
+@Thumb instruction lab¦12,16,23¦Build a small interpreter for selected 16-bit Thumb encodings. Feed hexadecimal halfwords as a trace. MOVS, ADDS and SUBS with eight-bit immediates update low registers. Only the N and Z flags are modeled. The simulated PC is a byte index into the image.
+>2003 3005 3808
+>2102 3905 20FF 3001
+>20FF D000
+>2700 3F01
+#include <stdbool.h>
+#include <stdint.h>
+#include <stdio.h>
+
+enum { IMAGE_SIZE=128, LOW_REGS=8 };
+typedef struct {
+    uint8_t bytes[IMAGE_SIZE];
+    unsigned size;
+} Image;
+typedef struct {
+    uint32_t r[LOW_REGS];
+    unsigned pc;
+    bool negative, zero;
+} Cpu;
+typedef struct { unsigned op, rd, imm; } Decoded;
+
+# Loading a code image¦The loader receives words in human-readable hex but stores bytes in little-endian order. This keeps the fetch logic responsible for reconstructing the instruction as a processor would.¦You distinguished a textual listing, its byte representation and a decoded instruction.
+static bool load(Image *image) {
+    unsigned word;
+    while (scanf("%4x",&word)==1) {
+?Reserve a halfword¦An image with two remaining bytes can accept exactly one final instruction. Check space before either byte is written. The size remains within the array bound on every prior iteration.¦Reject a write when fewer than two bytes remain in IMAGE_SIZE.¦size IMAGE_SIZE -
+        if («image->size>=IMAGE_SIZE↦image->size>IMAGE_SIZE-2») return false;
+        image->bytes[image->size++]=(uint8_t)word;
+?Split the high byte¦MOVS r0 with immediate three is 0x2003. Bytes in increasing address order should read 03 then 20. Narrowing alone would repeat the low byte.¦Shift word to obtain the upper byte.¦word >>
+        image->bytes[image->size++]=(uint8_t)(«word↦word>>8»);
+    }
+    return true;
+}
+
+# Instruction fetch¦A byte-addressed instruction pointer advances by the number of bytes consumed. The subset used here contains only short instructions. A real Thumb decoder must also recognize longer encodings.¦You built the first stage of an instruction cycle.
+static bool fetch(Cpu *cpu, const Image *image, uint16_t *out) {
+    unsigned pc=cpu->pc;
+    if (pc>=image->size || image->size-pc<2 || pc%2) return false;
+    const uint8_t *p=image->bytes+pc;
+?Assemble a halfword¦The low address supplies the least significant byte in this image. Place the following byte eight positions above it. Reversing them can produce a plausible but unrelated opcode.¦Read p[0] and p[1] with a left shift and OR.¦p << |
+    *out=«p[0]↦p[0] | ((unsigned)p[1]<<8)»;
+?Advance the PC¦The decoder consumes a complete halfword even when the opcode later proves unsupported. The fault path saves the original instruction address separately.¦Advance cpu’s pc by two using pc as the original address.¦pc +
+    cpu->pc=«pc+4↦pc+2»;
+    return true;
+}
+
+# Bit layout decoding¦In this subset the first five high bits select an operation. The next three select one of eight registers. The remaining eight carry the unsigned immediate. Decode once into a typed record.¦You can map a binary field diagram to a C struct without relying on bit-field order.
+static Decoded decode(uint16_t ins) {
+?Select the opcode¦Count eleven bits below the opcode. For 0x3005 the upper five bits have value six. A four-bit decode loses the distinction between adding and subtracting.¦Extract the five high opcode bits with a right shift.¦ins >>
+    unsigned op=«ins>>12↦ins>>11»;
+?Select a low register¦Moving the register field down brings the opcode with it. Limit the resulting index to the three bits the architecture reserves. Try an instruction targeting register seven.¦Shift ins right by eight and mask the destination field.¦ins >> &
+    unsigned rd=«ins & 7u↦(ins>>8)&7u»;
+    return (Decoded){op,rd,ins & 255u};
+}
+
+# Execution semantics¦Decode identifiers four, six and seven stand for MOVS, ADDS and SUBS respectively in this subset. Unsigned register arithmetic naturally models the low 32 bits of an addition or subtraction.¦You separated an instruction’s meaning from its binary representation.
+static bool execute(Cpu *cpu, Decoded d) {
+    if (d.rd>=LOW_REGS) return false;
+    uint32_t old=cpu->r[d.rd], result;
+    switch (d.op) {
+    case 4: result=d.imm; break;
+?Preserve the old operand¦In a read-modify-write operation the destination is also an input. Loading the immediate alone would erase the result of a previous MOVS.¦Add the immediate to old.¦old + imm
+    case 6: result=«d.imm↦old+d.imm»; break;
+?Model underflow¦Subtracting one from zero produces the unsigned word 0xffffffff. Reversing operands instead produces one. Compare their most significant bits.¦Subtract the immediate from old.¦old imm -
+    case 7: result=«d.imm-old↦old-d.imm»; break;
+    default: return false;
+    }
+    cpu->r[d.rd]=result;
+# Condition flags¦A result has multiple interpretations. Zero tests all bits at once. Negative tests the sign bit of the same 32-bit pattern. The unsigned C type keeps the computation defined across wraparound.¦You now know why a processor tracks flags separately from its register file.
+?Refresh Z on every operation¦A zero flag must also clear when a later operation produces a nonzero result. A single conditional assignment can accidentally leave it set.¦Assign the comparison result equals zero to the zero flag.¦result ==
+    cpu->zero=«false↦result==0»;
+?Select the sign bit¦Testing an unsigned register against zero with a less-than comparison cannot detect the sign bit. Move bit 31 to the bottom and convert it to a boolean.¦Use a right shift of result to extract bit 31.¦result >>
+    cpu->negative=«false↦result>>31»;
+    return true;
+}
+
+# Execution tracing¦A trace couples an address with its decoded operation and the resulting architectural state. Preserve the faulting address so unsupported instructions can be located in the original image.¦You can now step through a tiny machine and diagnose the first instruction where it diverges.
+int main(void) {
+    Cpu cpu={0};
+    Image image={0};
+    if (!load(&image)) return 1;
+    while (cpu.pc < image.size) {
+        uint16_t word;
+?Save the fetch address¦The fetch function mutates pc. Capturing its old value lets a trace point to the instruction that produced the result. Watch the addresses advance by two.¦Save the current cpu.pc before fetching.¦cpu pc
+        unsigned address=«0↦cpu.pc»;
+        if (!fetch(&cpu,&image,&word)) break;
+        Decoded op=decode(word);
+?Reject unknown encodings¦An unrecognized instruction must stop execution without applying a fabricated register result. Pass the decoded record by value and the mutable machine by address.¦Enter the fault path when execute returns false.¦execute ! & op
+        if («false↦!execute(&cpu,op)») {
+            printf("fault@%u\n", address);
+            break;
+        }
+        printf("%02u r%u=%08X N%d Z%d\n",address,op.rd,
+               (unsigned)cpu.r[op.rd],cpu.negative,cpu.zero);
+    }
+}

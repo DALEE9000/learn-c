@@ -1,0 +1,92 @@
+@Fixed-point audio¦8,9,17¦A stream processor removes an input bias, smooths samples, applies gain and reports signal statistics. Input begins with a DC offset and a gain in Q8 units. Subsequent signed 16-bit values are audio samples.
+>0 256 400 0 0 0 0
+>100 512 100 500 900 1300 1700
+>0 1024 32000 32000 -32000 -32000 0
+>-20 128 -22 -21 -20 -19
+#include <stdio.h>
+#include <stdint.h>
+#include <limits.h>
+#include <stdlib.h>
+
+enum { TAPS=3, UNITY=256 };
+typedef struct { int history[TAPS], index; } Filter;
+typedef struct {
+    unsigned count, clipped, peak;
+    uint64_t energy;
+} Meter;
+
+# Fixed-point scaling¦Q8 stores eight fractional binary places. A gain of 256 is one, 128 is half and 384 is one and a half. This trades a floating operation for a scaled integer product.¦You can now read an integer gain and tell how it changes a physical signal.
+static int scale(int sample, int gain) {
+?Choose the product width¦The gain multiplies a signed quantity. A wider intermediate leaves room for larger coefficients if the signal chain grows. The cast must happen before multiplication.¦Multiply sample by gain in int64_t.¦int64_t sample gain *
+    int64_t product=«sample * UNITY↦(int64_t)sample * gain»;
+?Round both signs¦An ordinary integer quotient drops the fractional part toward zero. Adding half the denominator rounds positive magnitudes to nearest. Subtract the same amount for negative products to round ties away from zero.¦Add or subtract half of UNITY with a conditional on the sign of product.¦product ? UNITY /
+    product += «0↦product<0 ? -UNITY/2 : UNITY/2»;
+    return (int)(product/UNITY);
+}
+
+# Saturating arithmetic¦A loud positive sample must never wrap to a negative voltage. Saturation clamps values to the destination range while retaining a count of clipped samples.¦You chose a controlled failure mode for an overloaded audio channel.
+static int16_t saturate(int x, Meter *m) {
+?Clip the upper rail¦Compare against the largest representable output before narrowing. The exact largest value is still valid. Artificially lowering the limit in the demo makes quiet inputs clip too early.¦Test whether x exceeds INT16_MAX.¦x >:< INT16_MAX
+    if («x>1000↦x>INT16_MAX») {
+        m->clipped++;
+        return INT16_MAX;
+    }
+?Clip the lower rail¦Signed 16-bit samples include minus 32768 but only reach plus 32767. Negating the upper limit would miss one valid code. Use the library minimum for the lower rail.¦Return INT16_MIN after counting a negative clip.¦INT16_MIN
+    if (x<INT16_MIN) {
+        m->clipped++;
+        return «0↦INT16_MIN»;
+    }
+    return (int16_t)x;
+}
+
+# Delay lines¦A finite impulse response filter needs a bounded history. Keep the newest sample in a ring and express older samples as delays from the write position. The initial history represents silence.¦You reused a circular buffer as a signal-processing primitive.
+static int delayed(const Filter *f, int ago) {
+?Wrap negative offsets¦At write position zero a one-sample delay belongs at the final slot. Add a full turn before taking the remainder so a small negative position never becomes a negative subscript.¦Compute the wrapped index from index minus ago using TAPS.¦index ago % TAPS -
+    int i=«f->index↦(f->index + TAPS - ago) % TAPS»;
+    return f->history[i];
+}
+
+static int smooth(Filter *f, int in) {
+?Insert the newest input¦The filter reads delay zero immediately after insertion. Advancing the cursor first would change which position counts as current. Use the stored write position.¦Store in at the current history index.¦history index in =
+    «f->history[0]=in;↦f->history[f->index]=in;»
+    const int weights[TAPS]={1,2,1};
+# FIR convolution¦The kernel [1,2,1] gives the middle sample twice the weight of either neighbor. A single pulse should spread across three outputs. A constant input should settle back to its original value.¦You built a filter whose behavior you can verify with a single impulse.
+    int sum=0;
+    for (int i=0;i<TAPS;i++) {
+?Multiply and accumulate¦The filter is a dot product between coefficients and recent samples. For a 400-unit impulse the unnormalized sums should be 400, 800 and 400. Reversing time matters for asymmetric filters.¦Accumulate weights[i] times delayed(f,i).¦weights delayed * i
+        sum += «delayed(f,i)↦weights[i] * delayed(f,i)»;
+    }
+    f->index=(f->index+1)%TAPS;
+?Normalize the gain¦Feed the same number to every tap. The weighted result is four times that number, so divide by the coefficient sum. Scaling by the number of taps gives the wrong steady-state gain.¦Divide sum by the sum of the three weights.¦sum / weights +
+    return «sum/TAPS↦sum/(weights[0]+weights[1]+weights[2])»;
+}
+
+# Signal metering¦A peak tracks a single extreme. Energy accumulates squared samples and responds to duration as well as amplitude. Keep the accumulator wide and bound the recording length.¦You added instrumentation that makes clipping and gain changes measurable.
+static void measure(Meter *m, int x) {
+?Measure either polarity¦A waveform can reach its greatest magnitude on the negative side. The promoted int can represent the positive magnitude of the most negative 16-bit sample on this target.¦Use abs on x before comparing it with peak.¦abs x
+    unsigned magnitude=«x>0?(unsigned)x:0↦abs(x)»;
+    if (magnitude>m->peak) m->peak=magnitude;
+?Accumulate energy¦Squaring removes the sign and gives more weight to larger excursions. The incoming magnitude fits 16 bits but many squares quickly exceed a 32-bit sum.¦Accumulate the squared magnitude with a uint64_t multiplication.¦magnitude uint64_t *
+    m->energy += «magnitude↦(uint64_t)magnitude * magnitude»;
+    ++m->count;
+}
+
+# Streaming pipeline¦Moving a nonlinear step can change the signal. Clipping before gain and clipping after gain can yield different outputs. Keep one filter instance for the entire stream.¦You stitched a complete signal path together. Test it with silence, a pulse and alternating extremes.
+int main(void) {
+    Filter f={0};
+    Meter meter={0};
+    int bias,gain,x;
+    if (scanf("%d%d",&bias,&gain)!=2 || bias < -32768 || bias>32767 ||
+        gain<0 || gain>4096) return 1;
+    while (meter.count<4096 && scanf("%d",&x)==1) {
+        if (x<INT16_MIN || x>INT16_MAX) return 1;
+?Remove the bias¦A sensor that rests at 100 should produce silence for a steady input of 100. Subtract that offset before writing to history or startup samples will inherit it.¦Feed x minus bias into smooth using the persistent filter.¦smooth bias - &
+        int filtered=«smooth(&f,x)↦smooth(&f,x-bias)»;
+?Place the output limiter¦The gain can push a previously valid filtered value outside the signed output range. Measure the actual clamped output so diagnostics agree with the printed stream.¦Apply scale with gain inside saturate and pass the meter address.¦scale gain saturate meter &
+        int y=«saturate(filtered,&meter)↦saturate(scale(filtered,gain),&meter)»;
+        measure(&meter,y);
+        printf("%d ",y);
+    }
+    printf("peak=%u clips=%u energy=%llu\n",meter.peak,meter.clipped,
+           (unsigned long long)meter.energy);
+}

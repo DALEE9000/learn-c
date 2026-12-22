@@ -1,0 +1,118 @@
+@CUDA tile laboratory¦15,53,89¦Build a CPU reference model for a tiled CUDA matrix product. Input gives row count M, shared dimension K, column count N and a seed. Matrices are generated deterministically. Compare every output element with a scalar implementation before studying data reuse.
+>3 5 4 1
+>4 4 4 0
+>1 1 1 7
+>7 3 5 2
+#include <stdio.h>
+#include <stdbool.h>
+#include <stdint.h>
+
+enum { MAX_SIDE=16, TILE=2 };
+typedef struct {
+    unsigned rows, cols;
+    int data[MAX_SIDE*MAX_SIDE];
+} Matrix;
+typedef struct { unsigned loads, stores, phases; } Metrics;
+
+# Matrix contracts¦For A shaped M by K and B shaped K by N, an output element combines a row of A with a column of B. Keep dimensions alongside storage. Non-square tests catch accidental use of the wrong stride.¦You defined the shape and addressing rules for a kernel before considering parallel execution.
+static unsigned index_of(const Matrix *m,unsigned y,unsigned x) {
+?Address rectangular data¦The storage is packed with no padding. Each row starts one column count beyond the previous row. Using the number of rows works only for square matrices.¦Return y times the column count plus x.¦cols y x * +
+    return «x↦y*m->cols+x»;
+}
+
+static int get(const Matrix *m,unsigned y,unsigned x) {
+?Zero-pad the boundary¦Threads in an incomplete tile need neutral values for out-of-range reads. Returning zero before indexing prevents an extra column from leaking into the next row.¦Return zero if either coordinate lies beyond its dimension.¦rows cols || return
+    «if (y>=MAX_SIDE || x>=MAX_SIDE) return 0;↦if (y>=m->rows || x>=m->cols) return 0;»
+    return m->data[index_of(m,y,x)];
+}
+
+static void fill(Matrix *m,unsigned seed) {
+    for(unsigned i=0;i<m->rows*m->cols;i++)
+        m->data[i]=(int)((i*5+seed)%11)-5;
+}
+
+# Reference implementation¦A scalar calculation supplies an independent correctness check. Use direct indexing in the reference path so an error in the tile helper cannot silently affect both answers.¦You built an independent oracle for your parallel algorithm.
+static int reference(const Matrix *a,const Matrix *b,unsigned row,unsigned col) {
+    int sum=0;
+?Use the shared dimension¦Each output needs K products. K is both the width of A and the height of B. Iterating over M or N gives apparently correct results on some square tests.¦Loop while k is below the column count of a.¦k cols a <
+    for(unsigned k=0;«k<a->rows↦k<a->cols»;k++) {
+        int lhs=a->data[row*a->cols+k];
+?Walk one column¦The second factor changes row at every step but keeps its column fixed. In a row-major array that walk has a stride of N. This stride motivates staging a tile.¦Read B at row k and column col using b’s column count.¦b data k cols col * +
+        int rhs=«b->data[col]↦b->data[k*b->cols+col]»;
+        sum+=lhs*rhs;
+    }
+    return sum;
+}
+
+# Cooperative tile loading¦Each logical thread loads one element from each input. Rows of A vary with the block row. Columns of B vary with the block column. Both move through K together.¦You organized global memory reads for reuse by the whole block.
+typedef int Tile[TILE][TILE];
+static void stage(const Matrix *a,const Matrix *b,Tile left,Tile right,
+                  unsigned row,unsigned col,unsigned base,Metrics *stats) {
+    for(unsigned y=0;y<TILE;y++) {
+        for(unsigned x=0;x<TILE;x++) {
+?Load the left tile¦The block origin supplies the row and the current phase supplies the shared coordinate. Adjacent x lanes should load neighboring elements in one row.¦Read A at row plus y and base plus x with get.¦get a row base x y +
+            left[y][x]=«get(a,y,x)↦get(a,row+y,base+x)»;
+?Load the right tile¦For B the shared coordinate moves along rows, while the output block selects columns. Both loads use the same phase but in different axes.¦Read B at base plus y and col plus x.¦get b base col y x +
+            right[y][x]=«get(b,y,x)↦get(b,base+y,col+x)»;
+            stats->loads+=2; // Logical load requests, including zero padding.
+        }
+    }
+}
+
+# Block synchronization¦In CUDA a block-wide barrier separates cooperative loads from computations that use another lane’s data. Another barrier precedes reuse of that storage. Here complete loops represent those phases without actual GPU concurrency.¦You can point to both barriers a device kernel would need and explain the dependency each protects.
+static void block(const Matrix *a,const Matrix *b,Matrix *out,
+                  unsigned row,unsigned col,Metrics *stats) {
+    Tile acc={{0}}, left,right;
+?Advance a complete phase¦Each pass consumes TILE consecutive values of the shared dimension. Advancing by one double-counts overlapping input. The final partial tile relies on zero padding.¦Advance base by TILE each iteration.¦base TILE +=:+
+    for(unsigned base=0;base<a->cols;«base++↦base+=TILE») {
+        stage(a,b,left,right,row,col,base,stats);
+        // All logical loads finish before any lane reads its neighbors.
+        for(unsigned y=0;y<TILE;y++)
+            for(unsigned x=0;x<TILE;x++)
+                for(unsigned k=0;k<TILE;k++)
+?Accumulate partial products¦Every output lane owns one accumulator across all phases. Vary k inside the left row and the right column. Reinitializing the accumulator inside this loop loses previous work.¦Accumulate left[y][k] times right[k][x] into acc[y][x].¦left right acc k y x * +=
+                    «acc[y][x]+=left[y][k];↦acc[y][x]+=left[y][k]*right[k][x];»
+        // Every lane is done reading before the next stage overwrites the tiles.
+        ++stats->phases;
+    }
+
+# Guarded writeback¦The last block in each direction may own positions outside the result. All lanes participated in staging. Only valid output positions commit a result after the final phase.¦You separated participation in a cooperative computation from permission to write output.
+    for(unsigned y=0;y<TILE;y++) {
+        for(unsigned x=0;x<TILE;x++) {
+            unsigned i=row+y, j=col+x;
+?Exclude padding lanes¦The valid rectangle uses M and N. Testing only the row allows a padded column to alias a valid cell in the next row. Guard both conditions using the output shape.¦Continue when i or j reaches its output bound.¦i j rows cols || continue
+            «if (i>=out->rows) continue;↦if (i>=out->rows || j>=out->cols) continue;»
+?Write a lane’s result¦The accumulator has tile-local indices and the output has global indices. Confusing those coordinate spaces overwrites the first tile repeatedly.¦Store acc[y][x] into out at index_of(out,i,j).¦acc data index_of i j y x
+            «out->data[index_of(out,y,x)]=acc[y][x];↦out->data[index_of(out,i,j)]=acc[y][x];»
+            ++stats->stores;
+        }
+    }
+}
+
+# Grid launch and verification¦A complete host workflow checks dimensions, covers the output with blocks, verifies the result and reports work. Counts here describe the model. Use the native CUDA lab and a profiler for real device timing.¦You took a matrix kernel from scalar math through tiling and independent verification. That is a substantial systems project.
+int main(void) {
+    unsigned m,k,n,seed;
+    if(scanf("%u%u%u%u",&m,&k,&n,&seed)!=4) return 1;
+    if(!m || !k || !n || m>MAX_SIDE || k>MAX_SIDE || n>MAX_SIDE) return 1;
+    Matrix a={m,k,{0}}, b={k,n,{0}}, c={m,n,{0}};
+    fill(&a,seed);
+    fill(&b,seed+1);
+    Metrics metrics={0};
+    for(unsigned row=0;row<m;row+=TILE)
+        for(unsigned col=0;col<n;col+=TILE)
+?Launch each block¦The loops already advance by a full tile so row and col are origins in element units. Pass both input objects, the destination and the performance counters by address.¦Call block for the current row and col with a, b, c and metrics.¦block row col & metrics
+            «block(&a,&b,&c,0,0,&metrics);↦block(&a,&b,&c,row,col,&metrics);»
+
+    unsigned errors=0;
+    int sum=0;
+    for(unsigned i=0;i<m;i++) {
+        for(unsigned j=0;j<n;j++) {
+            int actual=get(&c,i,j);
+?Verify every output¦Different errors can cancel in a sum. Compare individual elements before interpreting the throughput counters. Exact integer arithmetic with these small bounds avoids floating-point tolerance questions.¦Count a mismatch whenever actual differs from reference at i,j.¦actual reference != i j
+            if («actual==0↦actual!=reference(&a,&b,i,j)») errors++;
+            sum+=actual;
+        }
+    }
+    printf("errors=%u sum=%d loads=%u stores=%u phases=%u\n",
+           errors,sum,metrics.loads,metrics.stores,metrics.phases);
+}

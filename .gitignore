@@ -1,0 +1,18 @@
+node_modules/
+public/clang/
+public/*.js
+public/*.woff2
+check.txt
+projects-check.txt
+screen*.png
+desktop/build/
+Learn C - before *reset*.json
+learn-c-save*.json
+Learn C.exe
+Learn-C.zip
+Learn-C-*.mp4
+Learn-C-cover.jpg
+drills.json
+examples.json
+.env
+.env.*

@@ -1,0 +1,106 @@
+@Embedded packet pool¦5,6,23¦A radio has four fixed packet slots. Clients receive small handles and may return them in any order. A generation number prevents a late callback from releasing a packet now owned by another client.
+>AAFAFR
+>AAAAAFFF
+>FARFAAR
+>AAAAFFFFAAAA
+#include <stdio.h>
+#include <stdint.h>
+#include <stdbool.h>
+#include <string.h>
+
+enum { SLOTS = 4, BYTES = 32, NONE = -1 };
+typedef struct { int index; unsigned version; } Handle;
+typedef struct {
+    uint8_t bytes[BYTES];
+    int next;
+    unsigned version;
+    bool live;
+} Packet;
+typedef struct {
+    Packet nodes[SLOTS];
+    int head;
+    unsigned count, peak;
+} Pool;
+
+# Fixed capacity storage¦A fixed pool trades flexibility for a predictable upper bound on memory and allocation time. A free slot stores the index of the next available slot.¦You gave an embedded program a memory budget you can calculate on paper.
+static void init(Pool *p) {
+    *p = (Pool){0};
+?Link unused slots¦Walk the indices starting at zero. Each link should move one position forward. Overwriting a single link with NONE early strands every slot that followed it.¦Point each free node at the next index during initialization.¦i +
+    for (int i = 0; i < SLOTS; i++) p->nodes[i].next = «NONE↦i + 1»;
+?End the chain¦The loop temporarily sets the final link to SLOTS. This is outside the array. Replace it with the sentinel before any client can traverse the list.¦Set the last node’s next field to NONE using SLOTS.¦SLOTS next NONE
+    «p->nodes[0].next = NONE;↦p->nodes[SLOTS-1].next = NONE;»
+}
+
+# Allocator fast path¦Take the first free slot in constant time. Success transfers ownership to the caller. Failure leaves the rest of the pool unchanged.¦You turned allocation into a small sequence of predictable operations.
+static Handle take(Pool *p) {
+    int id = p->head;
+    if (id == NONE) return (Handle){NONE,0};
+    Packet *slot = &p->nodes[id];
+?Unlink the head¦Save the successor before reusing any slot metadata. A pool that always clears its head can allocate only once, even when three unused packets remain.¦Advance the free head to the slot’s successor.¦slot next
+    p->head = «NONE↦slot->next»;
+    slot->live = true;
+?Start a new lifetime¦An address can stay unchanged while the object it represents changes. Increasing the version distinguishes the next occupant. In a long-running service size this counter to avoid reuse during any stale handle’s lifetime.¦Increment the selected slot’s version on every successful allocation.¦slot version ++:+=
+    «slot->version = 1;↦++slot->version;»
+    memset(slot->bytes, 0, sizeof slot->bytes);
+    p->count++;
+    if (p->count > p->peak) p->peak = p->count;
+    return (Handle){id,slot->version};
+}
+
+# Handle validation¦A handle travels through code that may outlive its original packet. Validate both the location and the identity before handing out a pointer.¦You protected a reused slot from an old owner.
+static Packet *lookup(Pool *p, Handle h) {
+?Check the domain¦NONE is negative and SLOTS is one past the last legal entry. Reject both sides before constructing the pointer. A sentinel is a status value, never an array position.¦Reject negative indices and indices at least SLOTS.¦index SLOTS ||
+    if («h.index == NONE↦h.index < 0 || h.index >= SLOTS») return NULL;
+    Packet *s = &p->nodes[h.index];
+?Check the lifetime¦A released slot fails the live test. Once reallocated the same slot passes that test again. The second test compares the old ticket with the current owner’s ticket.¦Require both a live slot and matching versions.¦live && version ==
+    return «s->live↦s->live && s->version == h.version» ? s : NULL;
+}
+
+# Returning resources¦Release is the reverse of taking a slot. A duplicate release must fail without changing the linked list or the count.¦You made both acquisition and release obey the same ownership rules.
+static bool release(Pool *p, Handle h) {
+    Packet *s = lookup(p, h);
+    if (!s) return false;
+?Invalidate the owner¦The slot remains physically present but a second call with the same handle must fail. Mark it unavailable to clients before linking it into the free set.¦Set the slot’s live flag to false.¦live false
+    «(void)s;↦s->live = false;»
+?Push onto the free list¦The returned node becomes the new first node. Preserve the old head in its link before replacing the head itself. Draw the arrows for returning slot one before slot zero.¦Store the previous free head in the returned node’s next link.¦p head
+    s->next = «NONE↦p->head»;
+    p->head = h.index;
+    --p->count;
+    return true;
+}
+
+# Invariant audits¦Fast operations can be paired with a slower integrity check in tests. Every slot must belong to exactly one of the live and free sets.¦You built a consistency check that can expose a bug several calls after its cause.
+static bool audit(const Pool *p) {
+    unsigned free_count = 0;
+    for (int i=p->head; i!=NONE; i=p->nodes[i].next) {
+        if (i<0 || i>=SLOTS || p->nodes[i].live) return false;
+?Detect a cycle¦A correct chain can visit at most SLOTS entries. A fifth visit proves repetition even without recording which index repeated. An ordinary unbounded traversal would hang on a cycle.¦Increment free_count and reject more than SLOTS visits.¦++ free_count SLOTS >
+        if («++free_count > 100↦++free_count > SLOTS») return false;
+    }
+?Check conservation¦If two slots are live and one is reachable as free, one slot has been lost. A high-water counter cannot tell you how many are occupied right now.¦Require free_count plus the current live count to equal SLOTS.¦free_count count + == SLOTS
+    return «free_count <= SLOTS↦free_count + p->count == SLOTS»;
+}
+
+# Resource stress tests¦A short command language turns lifetime edge cases into repeatable tests. A takes a slot, F frees the most recent live slot and R retries the previous release.¦You can now reproduce exhaustion, reuse and a stale release with a few bytes of input.
+int main(void) {
+    Pool p;
+    init(&p);
+    Handle stack[SLOTS], last = {NONE,0};
+    int n=0, cmd;
+    while ((cmd=getchar())!=EOF) {
+        if (cmd=='A') {
+            Handle h=take(&p);
+            if (h.index==NONE) putchar('!');
+            else { stack[n++]=h; putchar('0'+h.index); }
+        } else if (cmd=='F' && n) {
+?Pop the correct handle¦The stack count points to the next vacant position. Decrement it before reading the last item. Trying the oldest handle first would change the slot reused by the next allocation.¦Use a pre-decrement to pop the newest handle into last.¦stack -- n
+            last = «stack[0]; --n↦stack[--n]»;
+            putchar(release(&p,last)?'-':'?');
+        } else if (cmd=='R') {
+?Repeat a stale release¦After F and another A the saved ticket may refer to the same slot with an older version. A correct pool rejects it, leaving the new owner intact.¦Attempt release again with the saved handle and print x on rejection.¦release last &
+            putchar(«false↦release(&p,last)»?'?':'x');
+        }
+        if (!audit(&p)) { puts(" broken"); return 0; }
+    }
+    printf(" live=%u peak=%u\n",p.count,p.peak);
+}

@@ -1,0 +1,109 @@
+@Virtual memory manager¦14,29,47¦A tiny machine has eight virtual pages and only three physical frames. R address reads a byte. W address value writes one. Missing pages are loaded from a simulated disk and changed data must survive eviction.
+>W 0 42 R 8 R 16 R 24 R 0
+>R 4 R 5 W 8 9 R 4 R 8
+>R 63 R 64 R 0 R 16 W 32 4 R 48 R 32
+>W 2 5 W 10 6 W 18 7 R 26 R 34 R 42 R 2
+#include <stdint.h>
+#include <stdio.h>
+#include <stdbool.h>
+#include <string.h>
+
+enum { PAGES=8, FRAMES=3, SHIFT=3, SIZE=1<<SHIFT };
+typedef struct {
+    uint8_t bytes[SIZE];
+    int page;
+    bool dirty, referenced;
+} Frame;
+typedef struct {
+    Frame ram[FRAMES];
+    uint8_t disk[PAGES][SIZE];
+    int map[PAGES];
+    unsigned hand, faults, writes;
+} VM;
+
+# Page tables¦An address translation can go in two directions. The page table maps a virtual page to a frame. Each resident frame remembers which virtual page it currently backs so eviction can remove the reverse link.¦You established a consistent starting state for two linked tables.
+static void init(VM *v) {
+    for (int p=0;p<PAGES;p++) {
+?Mark pages absent¦Frame zero is a valid physical destination. Use the signed sentinel minus one for absence. Initializing the entire struct to zero alone would make every virtual page appear resident.¦Initialize map at p to negative one.¦map p -
+        «v->map[p]=0;↦v->map[p]=-1;»
+        for (int i=0;i<SIZE;i++)
+            v->disk[p][i]=(uint8_t)(p*SIZE+i);
+    }
+?Mark frames available¦At boot all physical slots are free. The reverse ownership field needs the same absence convention, even though uninitialized frame bytes will never be read before a page load.¦Mark every frame’s page as negative one.¦ram page -
+    for (int f=0;f<FRAMES;f++) «v->ram[f].page=0;↦v->ram[f].page=-1;»
+}
+
+# Clock replacement¦Clock replacement approximates recent use with one bit per frame. The scan gives referenced frames one more chance by clearing their bit and moving on. A later access can set the bit again.¦You implemented a bounded replacement policy without maintaining a fully ordered list.
+static unsigned select_frame(VM *v) {
+    for (unsigned pass=0;pass<2*FRAMES;pass++) {
+        unsigned id=v->hand;
+?Rotate the hand¦Save the candidate index before advancing. Even on an immediate selection the next search should begin at the following position. Modulo handles the last physical frame.¦Advance hand one frame modulo FRAMES.¦id + % FRAMES
+        v->hand=«0↦(id+1)%FRAMES»;
+        Frame *f=&v->ram[id];
+        if (f->page<0 || !f->referenced) return id;
+?Grant a second chance¦On the first pass a recently used frame is skipped. Clearing its reference bit makes it eligible on the next revolution unless accessed again. A serialized scan of this model needs at most two passes.¦Clear the referenced flag on f.¦referenced false
+        «(void)f;↦f->referenced=false;»
+    }
+    return 0;
+}
+
+# Dirty writeback¦A clean page can be discarded because its backing copy is current. A dirty page contains changes that exist only in RAM. Write them to the old page before assigning the frame to a new owner.¦You preserved user data across an eviction and avoided unnecessary disk writes.
+static void evict(VM *v, Frame *f) {
+    int old=f->page;
+    if (old<0) return;
+    if (f->dirty) {
+?Write to backing storage¦memcpy takes the destination first. Reversing source and destination would overwrite the newest RAM content with the stale stored page. The copy covers one complete page.¦Copy SIZE bytes from the frame into disk at old.¦memcpy disk old bytes SIZE
+        «(void)old;↦memcpy(v->disk[old],f->bytes,SIZE);»
+        v->writes++;
+    }
+?Invalidate the old translation¦Leaving a stale forward mapping would expose a different virtual page through the old address. In hardware a cached translation could also need invalidation.¦Set the map entry for old to negative one.¦map old -
+    «(void)v;↦v->map[old]=-1;»
+}
+
+# Page fault service¦A fault here means a valid virtual page lacks a resident frame. Find a victim, write back old data if needed, install new bytes and publish the new mapping. The model assumes disk reads succeed.¦You traced a page fault through replacement, storage and translation.
+static Frame *load(VM *v, int page) {
+    int id=v->map[page];
+    if (id<0) {
+        ++v->faults;
+        id=select_frame(v);
+        Frame *f=&v->ram[id];
+?Retire the victim¦The previous page identity is needed for both writeback and invalidation. Calling evict after changing it would target the new page instead.¦Call evict on v and f before replacing their contents.¦evict v f
+        «(void)f;↦evict(v,f);»
+        memcpy(f->bytes,v->disk[page],SIZE);
+        f->page=page;
+        f->dirty=false;
+?Install the mapping¦Subsequent reads of the same page should reuse its frame. Check two different offsets within one page and count the faults. A missing installation creates needless reloads.¦Store id in the mapping for page.¦map page id
+        «(void)id;↦v->map[page]=id;»
+    }
+    v->ram[id].referenced=true;
+    return &v->ram[id];
+}
+
+# Byte translation¦The simulated pages hold eight bytes, so three low bits select a byte. Range validation precedes translation to keep invalid addresses out of the fault handler.¦You converted a byte address into two independently checkable indices.
+static uint8_t *translate(VM *v, unsigned address, bool write) {
+    if (address>=PAGES*SIZE) return NULL;
+?Extract the page number¦Address nineteen lies in page two at offset three. Moving the low bits out of the way yields the page number. Try the final address of each page before crossing a boundary.¦Shift address right by SHIFT to get the page.¦address >> SHIFT
+    unsigned page=«0↦address>>SHIFT»;
+    Frame *f=load(v,page);
+    if (write) f->dirty=true;
+?Select a byte¦The frame contains only one page. Indexing it by the entire virtual address would step out of the frame. A mask of SIZE minus one preserves exactly the three offset bits.¦Mask address with SIZE minus one to select a byte.¦address & SIZE -
+    return &f->bytes[«0↦address & (SIZE-1)»];
+}
+
+# Memory trace harness¦An input trace can force eviction deterministically. Write a byte, visit enough distinct pages to evict it and then read the original address. Verify the value and the number of writebacks separately.¦You built a memory subsystem with a real consistency requirement across layers.
+int main(void) {
+    VM v={0};
+    init(&v);
+    char op;
+    unsigned address,value=0;
+    while (scanf(" %c%u",&op,&address)==2) {
+        if (op=='W' && scanf("%u",&value)!=1) return 1;
+?Communicate access type¦If translation does not know whether a write is coming it cannot mark the correct frame dirty. Treat only W as a store operation.¦Pass a comparison of op to W as the write argument.¦op == 'W'
+        uint8_t *p=translate(&v,address,«false↦op=='W'»);
+        if (!p) { printf("invalid "); continue; }
+?Store through the translation¦The pointer refers into a frame that a future access might replace. Use it immediately and never save it across another call to translate.¦Assign the low byte of value through p.¦p * value =
+        if (op=='W') { «(void)p;↦*p=(uint8_t)value;» }
+        else printf("%d ",*p);
+    }
+    printf("faults=%u writes=%u\n",v.faults,v.writes);
+}

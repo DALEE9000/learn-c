@@ -1,0 +1,106 @@
+@Real-time scheduling¦14,35,65¦Model an embedded controller on a single CPU. Each task supplies period, required CPU ticks and deadline relative to release. The first input line gives task count and simulation length. Each following line defines one task. Simulate earliest-deadline-first scheduling.
+>2 12§4 1 4§6 2 5
+>3 14§3 2 3§4 2 4§7 2 7
+>2 10§5 2 5§5 1 2
+>1 8§4 2 1
+#include <stdio.h>
+#include <stdbool.h>
+
+enum { MAX_TASKS=8, MAX_TICKS=128 };
+typedef struct {
+    int period, cost, limit;
+    int release, due, remaining;
+    int finished, missed;
+} Task;
+typedef struct {
+    Task tasks[MAX_TASKS];
+    int count, ticks, idle, switches, previous;
+    char trace[MAX_TICKS+1];
+} System;
+
+# Task specifications¦A period determines when a job arrives. Cost is the CPU time it needs. A deadline says when that work stops being useful. Restrict relative deadlines to at most one period so each task needs only one active job slot.¦You separated frequency, workload and urgency in an executable timing model.
+static bool configure(System *s) {
+    if (scanf("%d%d",&s->count,&s->ticks)!=2) return false;
+    if (s->count<1 || s->count>MAX_TASKS ||
+        s->ticks<1 || s->ticks>MAX_TICKS) return false;
+    for (int i=0; i<s->count; i++) {
+        Task *t=&s->tasks[i];
+        if (scanf("%d%d%d",&t->period,&t->cost,&t->limit)!=3) return false;
+        if (t->period<1 || t->period>1000 || t->cost<1) return false;
+?Validate timing constraints¦A job with deadline zero would be due the instant it arrived. A deadline beyond the period can overlap a successor and would require a queue of jobs.¦Reject deadlines below one or above the task period.¦limit period ||
+        if («t->limit<1↦t->limit<1 || t->limit>t->period») return false;
+    }
+?Represent idle startup¦There is no running task before the first tick. Since task zero is a valid index, choose a distinct signed sentinel to represent idle.¦Set previous to negative one.¦-
+    s->previous=«0↦-1»;
+    return true;
+}
+
+# Job releases¦Release times follow the task’s fixed period. A late job must not move the whole future schedule. Release a new instance only after accounting for older work at the same boundary.¦You kept the controller clock independent of execution delays.
+static void release(Task *t, int now) {
+    if (now!=t->release) return;
+    t->remaining=t->cost;
+?Set the absolute deadline¦A task released at tick six with a relative deadline of five is due at eleven. Comparing relative limits alone ignores how long a job has already waited.¦Set due to now plus the relative limit.¦now limit +
+    t->due=«t->limit↦now+t->limit»;
+?Schedule the next release¦A task due early in its period still waits for the next scheduled arrival. Advancing by the deadline would produce extra jobs.¦Advance release by the task period.¦period
+    t->release+=«t->limit↦t->period»;
+}
+
+# Deadline misses¦At the start of tick t, work performed in tick t minus one has completed. Check deadlines now and drop overdue work so that a single late job counts exactly once.¦You turned missed deadlines into measurable outcomes with a clear policy.
+static void expire(Task *t, int now) {
+?Identify overdue work¦A task with no remaining work is already complete. At the due boundary a job with even one tick left has missed its deadline.¦Require positive remaining work and a reached deadline.¦remaining due now && >=:<=
+    if («t->remaining && now>t->due↦t->remaining>0 && now>=t->due») {
+        t->missed++;
+?Discard the late job¦Without resetting the work counter, the scheduler would continue to dispatch a result that is no longer useful. A different application might choose to finish late and report tardiness.¦Clear the remaining work when the job expires.¦remaining =
+        «(void)t;↦t->remaining=0;»
+    }
+}
+
+# Dynamic priorities¦A runnable job has work left. Among runnable jobs choose the earliest absolute deadline. Scan in ascending task order and keep the first candidate on a tie.¦You implemented a deterministic scheduling policy that responds to changing deadlines.
+static int pick(const System *s) {
+    int selected=-1;
+    for (int i=0; i<s->count; ++i) {
+        const Task *next=&s->tasks[i];
+?Filter ready jobs¦Ignore empty jobs even if their old deadline is the smallest in the table. Dispatching a finished job would subtract from zero and create a negative budget.¦Skip the candidate when remaining is zero.¦remaining continue
+        «if (next->remaining<=0) continue;↦if (!next->remaining) continue;»
+?Break ties predictably¦The first runnable job replaces the idle sentinel without indexing it. Thereafter a candidate replaces the current selection only if its due time is strictly earlier.¦Compare next’s deadline to that of the selected task using strict less-than.¦due selected <
+        if (selected<0 || «false↦next->due < s->tasks[selected].due») selected=i;
+    }
+    return selected;
+}
+
+# Context-switch accounting¦This model selects a task every tick but counts a switch only when moving directly from one active task to another. An actual switch would save registers, restore the next context and consume cycles.¦You can now distinguish dispatch frequency from context-switch overhead.
+static void tick(System *s, int now) {
+    int id=pick(s);
+?Count active transitions¦A repeated selection of the same task costs no modeled switch. Transitions through the idle sentinel are excluded by policy. Check all three conditions before incrementing.¦Count a change between two different nonnegative IDs.¦previous id && !=
+    if («id!=s->previous↦id>=0 && s->previous>=0 && id!=s->previous») s->switches++;
+    s->previous=id;
+    if (id<0) {
+        s->idle++;
+        s->trace[now]='.';
+        return;
+    }
+    Task *t=&s->tasks[id];
+    s->trace[now]='A'+id;
+?Commit a completed job¦Spend exactly one CPU tick. Count a completion on the transition from one remaining tick to zero. A post-decrement tests the old count and would miss that transition.¦Pre-decrement remaining and test for zero.¦remaining -- ==
+    if («t->remaining--==0↦--t->remaining==0») t->finished++;
+}
+
+# Schedule analysis¦The trace is a compact Gantt chart. Each position names a unit of CPU time. Include a final deadline check at the observation boundary without releasing additional jobs.¦You built a scheduler you can interrogate. Compare an overloaded workload with a schedulable one.
+int main(void) {
+    System sys={0};
+    if (!configure(&sys)) return 1;
+    for (int now=0; now<=sys.ticks; ++now) {
+        for (int i=0; i<sys.count; i++) {
+            Task *t=&sys.tasks[i];
+?Order deadline processing¦A job may expire at exactly the time its successor arrives. If release runs first the new state hides the old miss. Process each expiry before asking about new arrivals.¦Call expire with the task pointer and current tick.¦expire t now
+            «(void)t;↦expire(t,now);»
+            if (now<sys.ticks) release(t,now);
+        }
+        if (now<sys.ticks) tick(&sys,now);
+    }
+?Measure utilization¦The difference between total time and idle time measures occupied CPU ticks. This includes ticks spent on jobs that eventually missed their deadline.¦Subtract idle ticks from total ticks.¦idle ticks -
+    int busy=«sys.ticks↦sys.ticks-sys.idle»;
+    printf("%s busy=%d switches=%d\n",sys.trace,busy,sys.switches);
+    for (int i=0; i<sys.count; ++i)
+        printf("%c finished=%d missed=%d\n",'A'+i,sys.tasks[i].finished,sys.tasks[i].missed);
+}

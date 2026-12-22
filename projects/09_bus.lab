@@ -1,0 +1,122 @@
+@I²C sensor driver¦13,17,59¦Model a sensor register read as a nonblocking state machine. Each character is a mock hardware event. S signals START, A acknowledges a write, H and L supply fixed bytes, N is a negative acknowledgement and a dot advances time.
+>SAASAH
+>SNA
+>SA........
+>SAASAHL
+#include <stdint.h>
+#include <stdio.h>
+#include <stdbool.h>
+
+enum { ADDRESS=0x48, REG_TEMP=1, TIMEOUT=4 };
+typedef enum {
+    IDLE, STARTED, SENT_ADDRESS, SENT_REGISTER, RESTART,
+    REQUESTED, HIGH, LOW, DONE, ERROR
+} State;
+typedef struct {
+    State state;
+    uint32_t since;
+    uint16_t sample;
+} Driver;
+
+# Bus addressing¦An I²C transaction begins with a start condition. The first byte combines a seven-bit address with a direction bit. Read the device specification carefully to distinguish seven-bit addresses from pre-shifted command bytes.¦You can now decode the address phase of a bus trace.
+static unsigned address_byte(unsigned address, bool read) {
+?Position the address¦Address 0x48 occupies bits seven through one. Shift it left before adding the low bit. A value already shifted by a datasheet should never be shifted a second time.¦Shift address left by one position.¦address <<
+    unsigned prefix=«address↦address << 1»;
+?Set the direction¦The write and read command bytes should be adjacent numbers. OR with a boolean sets only bit zero because C converts a true boolean to one.¦Combine prefix and read using bitwise OR.¦prefix | read
+    return «prefix↦prefix | read»;
+}
+
+static void send(unsigned byte) {
+    printf("TX%02X ",byte);
+}
+
+# Driver side effects¦A transition changes both the current phase and its start timestamp. Keeping those updates together prevents a new phase from inheriting a previous deadline.¦You made the clock part of the state machine’s contract.
+static void enter(Driver *d, State state, uint32_t now) {
+?Change phase¦Every call receives an address to the same driver instance. Updating a local copy of the state argument would leave the caller waiting on its old event.¦Assign state to the driver’s state field.¦state -> =
+    «d->state=ERROR;↦d->state=state;»
+?Restart the timeout¦A multi-step transaction can take longer than the timeout of one phase. Save the new timestamp so each successful transition starts its own waiting period.¦Record now in the since field.¦since now =
+    «d->since=0;↦d->since=now;»
+}
+
+static void finish(Driver *d, bool ok) {
+    puts(ok ? "STOP" : "ABORT");
+    d->state=ok ? DONE : ERROR;
+}
+
+# Tick rollover¦A finite hardware counter eventually wraps to zero. Unsigned subtraction gives an elapsed interval across one wrap when the true duration is less than a full cycle. We deliberately start close to rollover.¦You handled a failure that might otherwise take days of uptime to reproduce.
+static void event(Driver *d, int e, uint32_t now) {
+    if (d->state==DONE || d->state==ERROR) return;
+?Compute elapsed ticks¦Suppose a counter started two ticks before zero and now reads one. The modular difference is three. Comparing raw timestamps as ordinary ordered values would reverse their chronological order.¦Subtract since from now using unsigned arithmetic.¦now since -
+    uint32_t elapsed=«0↦now - d->since»;
+?Fail on timeout or NACK¦The driver must stop waiting even if the device never replies. A negative acknowledgement allows an immediate abort. The timeout is inclusive at four ticks.¦Abort for N or when elapsed reaches TIMEOUT.¦elapsed TIMEOUT || 'N'
+    if («e=='N'↦e=='N' || elapsed>=TIMEOUT») {
+        finish(d,false);
+        return;
+    }
+    if (e=='.') return;
+
+# Repeated START¦Many devices first accept a register number through a write. A repeated START keeps the bus transaction active while changing the transfer direction for the read phase.¦You can follow the wire conversation from register selection to readback.
+    switch (d->state) {
+    case STARTED:
+        if (e!='S') break;
+?Select the write phase¦The first address transfer prepares the device to accept a register number. For the modeled address the command byte is 0x90. The later read phase will send 0x91.¦Send the write address using address_byte and false.¦address_byte ADDRESS false
+        send(«address_byte(ADDRESS,true)↦address_byte(ADDRESS,false)»);
+        enter(d,SENT_ADDRESS,now);
+        return;
+    case SENT_ADDRESS:
+        if (e!='A') break;
+        send(REG_TEMP);
+        enter(d,SENT_REGISTER,now);
+        return;
+    case SENT_REGISTER:
+        if (e!='A') break;
+        printf("RESTART ");
+?Wait for restart completion¦A peripheral may take time to produce the repeated START. Change the state now and let the next event confirm it. Jumping directly to REQUESTED skips the address transfer.¦Enter RESTART using the current timestamp.¦enter RESTART now
+        «enter(d,REQUESTED,now);↦enter(d,RESTART,now);»
+        return;
+    case RESTART:
+        if (e!='S') break;
+        send(address_byte(ADDRESS,true));
+        enter(d,REQUESTED,now);
+        return;
+    case REQUESTED:
+        if (e!='A') break;
+        enter(d,HIGH,now);
+        return;
+# Multi-byte reception¦A two-byte response arrives high byte first. Real hardware signals byte availability, while H and L stand in for reads of its receive register. The controller acknowledges the first byte and ends the read after the second.¦You assembled a measurement without assuming the host’s byte order.
+    case HIGH:
+        if (e!='H') break;
+?Place the first byte¦The simulator supplies hexadecimal 19 as the upper byte. Leave eight low bits clear so that the next arrival can fill them without overwriting this one.¦Shift 0x19u left by eight bits into sample.¦sample <<
+        «d->sample=0x19;↦d->sample=0x19u << 8;»
+        printf("ACK ");
+        enter(d,LOW,now);
+        return;
+    case LOW:
+        if (e!='L') break;
+?Merge the second byte¦The second read supplies 0x80. The complete value is 0x1980. A final receiver NACK here deliberately tells the sender to stop, unlike an error NACK during addressing.¦OR 0x80u into sample while keeping the high byte.¦sample |=:|
+        «d->sample=0x80;↦d->sample |= 0x80u;»
+        printf("NACK ");
+        finish(d,true);
+        return;
+    default: break;
+    }
+    finish(d,false);
+}
+
+# Driver integration¦Our fictional sensor specifies unsigned Q8 degrees. An incomplete transfer has no publishable reading. Keep scaling separate from bus state so a new calibration can be tested independently.¦You brought a driver from an address byte to a human-readable measurement. Compare the success and abort logs.
+int main(void) {
+    Driver d={0};
+    uint32_t now=UINT32_MAX-3;
+    enter(&d,STARTED,now);
+    int e;
+    while ((e=getchar())!=EOF) {
+        if (e==' ') continue;
+?Advance simulated time¦Pass a strictly advancing time to each event. The counter wraps naturally during a successful trace. If the simulated clock never changes, timeout tests cannot exercise the driver.¦Use a pre-increment of now when passing time to event.¦++ now
+        event(&d,e,«now↦++now»);
+    }
+    if (d.state==DONE) {
+?Convert a Q8 measurement¦A low byte of 0x80 is half of 256. Integer division would discard that contribution. Convert during division so the printed result keeps the fraction.¦Divide the sample by floating 256.0.¦sample / 256.0
+        double degrees=«d.sample/256↦d.sample/256.0»;
+        printf("%.2f C\n",degrees);
+    } else if (d.state!=ERROR) puts("pending");
+}

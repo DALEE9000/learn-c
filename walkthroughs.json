@@ -1,0 +1,1222 @@
+[
+ [
+  "Hello, hardware!",
+  "Hello, hardware!"
+ ],
+ [
+  "Variables",
+  "4"
+ ],
+ [
+  "Arithmetic",
+  "8"
+ ],
+ [
+  "Decimals & division",
+  "2.00"
+ ],
+ [
+  "Reading input",
+  "65"
+ ],
+ [
+  "Boot sequence",
+  "Power on\nChecking..."
+ ],
+ [
+  "Bytes & limits",
+  "8"
+ ],
+ [
+  "Unsigned wrap",
+  "0"
+ ],
+ [
+  "Constants & casts",
+  "3.0"
+ ],
+ [
+  "Digits & escapes",
+  "55"
+ ],
+ [
+  "Remainders",
+  "4"
+ ],
+ [
+  "Updates & sequencing",
+  "9"
+ ],
+ [
+  "Comparisons",
+  "1"
+ ],
+ [
+  "Literal types",
+  "16"
+ ],
+ [
+  "Truth tables",
+  "0"
+ ],
+ [
+  "Branching",
+  "ok"
+ ],
+ [
+  "Conditional values",
+  "8"
+ ],
+ [
+  "Switch dispatch",
+  "?"
+ ],
+ [
+  "While & EOF",
+  "5"
+ ],
+ [
+  "For loops",
+  "6"
+ ],
+ [
+  "Do, break & continue",
+  "AB#C"
+ ],
+ [
+  "Cleanup labels",
+  "error\nworking\nclosed"
+ ],
+ [
+  "Parameters & returns",
+  "5 4"
+ ],
+ [
+  "Static storage",
+  "1"
+ ],
+ [
+  "Files & linkage",
+  "9600"
+ ],
+ [
+  "Recursion",
+  "4"
+ ],
+ [
+  "Macros & headers",
+  "10"
+ ],
+ [
+  "Conditional builds",
+  "quiet"
+ ],
+ [
+  "External state",
+  "AA"
+ ],
+ [
+  "Block scope & register",
+  "5 3"
+ ],
+ [
+  "Generating names",
+  "GPIO 0"
+ ],
+ [
+  "Indexing",
+  "7"
+ ],
+ [
+  "Histograms",
+  "1"
+ ],
+ [
+  "Null termination",
+  "ARM6"
+ ],
+ [
+  "Line buffers",
+  "16"
+ ],
+ [
+  "Word boundaries",
+  "7"
+ ],
+ [
+  "Insertion sort",
+  "321"
+ ],
+ [
+  "Longest line",
+  "shader"
+ ],
+ [
+  "Binary search",
+  "2"
+ ],
+ [
+  "Reverse in place",
+  "RAR"
+ ],
+ [
+  "Decimal conversion",
+  "6"
+ ],
+ [
+  "Integer formatting",
+  "000"
+ ],
+ [
+  "Addresses",
+  "0"
+ ],
+ [
+  "Output parameters",
+  "9"
+ ],
+ [
+  "Pointer arithmetic",
+  "2"
+ ],
+ [
+  "Array parameters",
+  "4"
+ ],
+ [
+  "Rows & columns",
+  "2"
+ ],
+ [
+  "Pointers to pointers",
+  "TX"
+ ],
+ [
+  "Function pointers",
+  "7"
+ ],
+ [
+  "Lifetime & ownership",
+  "7"
+ ],
+ [
+  "Resizing safely",
+  "0 1"
+ ],
+ [
+  "Complex declarations",
+  "4"
+ ],
+ [
+  "Lexical tokens",
+  "port 0"
+ ],
+ [
+  "Sort text by reference",
+  "uart\nspi\nadc"
+ ],
+ [
+  "Records & typedef",
+  "3 0"
+ ],
+ [
+  "Layout & alignment",
+  "8"
+ ],
+ [
+  "Tagged unions",
+  "0.0"
+ ],
+ [
+  "Bit fields",
+  "1"
+ ],
+ [
+  "Linked lists",
+  "2"
+ ],
+ [
+  "Search trees",
+  "miss"
+ ],
+ [
+  "Hash tables",
+  "1"
+ ],
+ [
+  "Keyword lookup",
+  "1 2"
+ ],
+ [
+  "Flexible array members",
+  "4 ARM"
+ ],
+ [
+  "Recursive partitioning",
+  "1243"
+ ],
+ [
+  "Format strings",
+  "42"
+ ],
+ [
+  "Scanning fields",
+  "LO"
+ ],
+ [
+  "Numeric parsing",
+  "16 ms"
+ ],
+ [
+  "Bounded output",
+  "short"
+ ],
+ [
+  "Memory moves",
+  ">ab"
+ ],
+ [
+  "Variadic calls",
+  "2"
+ ],
+ [
+  "Generic sorting",
+  "941"
+ ],
+ [
+  "Files & errors",
+  "h"
+ ],
+ [
+  "Math & time",
+  "2 9"
+ ],
+ [
+  "Nonlocal exits",
+  "normal"
+ ],
+ [
+  "Text filters",
+  ""
+ ],
+ [
+  "Character conversion",
+  "gpio2"
+ ],
+ [
+  "Signal discipline",
+  ""
+ ],
+ [
+  "Set a bit",
+  "3"
+ ],
+ [
+  "Clear & toggle",
+  "12"
+ ],
+ [
+  "Extract fields",
+  "C"
+ ],
+ [
+  "Byte order",
+  "134"
+ ],
+ [
+  "Packet checksum",
+  "10"
+ ],
+ [
+  "From source to binary",
+  "1"
+ ],
+ [
+  "Compile-time checks",
+  "4"
+ ],
+ [
+  "C23 literals",
+  "3"
+ ],
+ [
+  "Generic selection",
+  "int"
+ ],
+ [
+  "Aliasing & restrict",
+  "3"
+ ],
+ [
+  "Debug builds",
+  "0"
+ ],
+ [
+  "Standards & portability",
+  "older"
+ ],
+ [
+  "Object representations",
+  "12"
+ ],
+ [
+  "Varying dimensions",
+  "3"
+ ],
+ [
+  "Checked arithmetic",
+  "1"
+ ],
+ [
+  "Arguments",
+  "flash"
+ ],
+ [
+  "File descriptors",
+  "9"
+ ],
+ [
+  "Seeking",
+  "24"
+ ],
+ [
+  "Buffered streams",
+  "3"
+ ],
+ [
+  "Directories & metadata",
+  "src"
+ ],
+ [
+  "Processes & pipes",
+  "waiting"
+ ],
+ [
+  "Arena allocation",
+  "0"
+ ],
+ [
+  "Free-list coalescing",
+  "16"
+ ],
+ [
+  "Atomic updates",
+  "4 5"
+ ],
+ [
+  "Publishing data",
+  ""
+ ],
+ [
+  "Queues & locks",
+  "space"
+ ],
+ [
+  "Cache locality",
+  "0"
+ ],
+ [
+  "Lock ordering",
+  "7 2"
+ ],
+ [
+  "Registers & calls",
+  "5"
+ ],
+ [
+  "Load & store",
+  "11"
+ ],
+ [
+  "Flags & branches",
+  "higher or same"
+ ],
+ [
+  "Stack frames",
+  "1022"
+ ],
+ [
+  "Thumb & vectors",
+  "08000101"
+ ],
+ [
+  "AArch64 widths",
+  "4294967299"
+ ],
+ [
+  "Instruction decoding",
+  "r35 42"
+ ],
+ [
+  "Memory-mapped I/O",
+  "3"
+ ],
+ [
+  "Interrupt flags",
+  "0"
+ ],
+ [
+  "Timers & PWM",
+  "1010"
+ ],
+ [
+  "ADC sampling",
+  "0"
+ ],
+ [
+  "UART, SPI & I²C",
+  "14400"
+ ],
+ [
+  "DMA & ownership",
+  "0"
+ ],
+ [
+  "Debouncing",
+  "4"
+ ],
+ [
+  "Boot & sections",
+  "40"
+ ],
+ [
+  "Page translation",
+  "50BC"
+ ],
+ [
+  "System calls",
+  "ok"
+ ],
+ [
+  "Round-robin scheduler",
+  "1"
+ ],
+ [
+  "Frame allocator",
+  "4"
+ ],
+ [
+  "Virtual files",
+  "21"
+ ],
+ [
+  "Grids & blocks",
+  "5"
+ ],
+ [
+  "Launch geometry",
+  "3"
+ ],
+ [
+  "Coalescing",
+  "50"
+ ],
+ [
+  "Shared reduction",
+  "4"
+ ],
+ [
+  "Transfer costs",
+  "33"
+ ],
+ [
+  "Warp divergence",
+  "32"
+ ],
+ [
+  "Stack calculator",
+  "10"
+ ],
+ [
+  "Sensor logger",
+  "453"
+ ],
+ [
+  "A tiny virtual CPU",
+  "5 2 1"
+ ],
+ [
+  "Pico heartbeat",
+  "300 1000"
+ ],
+ [
+  "Boot a tiny kernel",
+  "AAAAAA"
+ ],
+ [
+  "Launch a CUDA kernel",
+  "5 7 9"
+ ],
+ [
+  "Read a bounded line",
+  "rejected=4"
+ ],
+ [
+  "Strip the delimiter",
+  "rejected=4"
+ ],
+ [
+  "Check the character domain",
+  "1 n=2 mean=19.5 max=23\n2 n=1 mean=17.0 max=17\nrejected=1"
+ ],
+ [
+  "Bound the next multiply",
+  "1 n=2 mean=19.5 max=23\n2 n=1 mean=17.0 max=17\nrejected=1"
+ ],
+ [
+  "Validate the separator",
+  "1 n=2 mean=19.5 max=23\n2 n=1 mean=17.0 max=17\nrejected=1"
+ ],
+ [
+  "Commit on success",
+  "rejected=4"
+ ],
+ [
+  "Select per-channel storage",
+  "0 n=3 mean=18.7 max=23\nrejected=1"
+ ],
+ [
+  "Retain the peak",
+  "1 n=2 mean=19.5 max=16\n2 n=1 mean=17.0 max=17\nrejected=1"
+ ],
+ [
+  "Handle silent channels",
+  "1 n=2 mean=19.5 max=23\n2 n=1 mean=17.0 max=17\nrejected=1"
+ ],
+ [
+  "Preserve fractional means",
+  "1 n=2 mean=19.0 max=23\n2 n=1 mean=17.0 max=17\nrejected=1"
+ ],
+ [
+  "Reject oversized records",
+  "1 n=2 mean=19.5 max=23\n2 n=1 mean=17.0 max=17\nrejected=1"
+ ],
+ [
+  "Connect the accumulator",
+  "rejected=1"
+ ],
+ [
+  "Serialize a word",
+  "230202D1D12828 invalid"
+ ],
+ [
+  "Reassemble a word",
+  "230102FFD1371D invalid"
+ ],
+ [
+  "Mix the next byte",
+  "230102FFD1233C ch=3 seq=258 v=-47"
+ ],
+ [
+  "Apply feedback",
+  "230102FFD10000 ch=3 seq=258 v=-47"
+ ],
+ [
+  "Pack the header",
+  "030102FFD13FA9 invalid"
+ ],
+ [
+  "Cover the right bytes",
+  "230102FFD15E9B invalid"
+ ],
+ [
+  "Locate the sign threshold",
+  "230102FFD1371D ch=3 seq=258 v=-47"
+ ],
+ [
+  "Recover a negative measurement",
+  "230102FFD1371D ch=3 seq=258 v=-65489"
+ ],
+ [
+  "Verify integrity",
+  "230102FFD1371D ch=3 seq=258 v=-47"
+ ],
+ [
+  "Unpack the channel",
+  "230102FFD1371D ch=35 seq=258 v=-47"
+ ],
+ [
+  "Check before narrowing",
+  "230102FFD1371D ch=3 seq=258 v=-47"
+ ],
+ [
+  "Inject one bit error",
+  "230102FFD1371D ch=3 seq=258 v=-47"
+ ],
+ [
+  "Link unused slots",
+  "0 broken"
+ ],
+ [
+  "End the chain",
+  "0 broken"
+ ],
+ [
+  "Unlink the head",
+  "0 broken"
+ ],
+ [
+  "Start a new lifetime",
+  "01-1-x live=1 peak=2"
+ ],
+ [
+  "Check the domain",
+  "01-1-x live=1 peak=2"
+ ],
+ [
+  "Check the lifetime",
+  "01-1-x live=1 peak=2"
+ ],
+ [
+  "Invalidate the owner",
+  "01- broken"
+ ],
+ [
+  "Push onto the free list",
+  "01- broken"
+ ],
+ [
+  "Detect a cycle",
+  "01-1-x live=1 peak=2"
+ ],
+ [
+  "Check conservation",
+  "01-1-x live=1 peak=2"
+ ],
+ [
+  "Pop the correct handle",
+  "01-0?x live=2 peak=2"
+ ],
+ [
+  "Repeat a stale release",
+  "01-1-x live=1 peak=2"
+ ],
+ [
+  "Store a directed edge",
+  "unreachable"
+ ],
+ [
+  "Merge duplicate links",
+  "cost=7 0 2 1 3"
+ ],
+ [
+  "Exclude settled nodes",
+  "cost=12 0 2 3"
+ ],
+ [
+  "Track a running minimum",
+  "cost=12 0 2 3"
+ ],
+ [
+  "Guard the addition",
+  "cost=7 0 2 1 3"
+ ],
+ [
+  "Save a predecessor",
+  "cost=7 3"
+ ],
+ [
+  "Seed the search",
+  "cost=7 0 2 1 3"
+ ],
+ [
+  "Visit actual neighbors",
+  "cost=7 0 2 1 3"
+ ],
+ [
+  "Follow the chain",
+  "cost=7 3"
+ ],
+ [
+  "Print in forward order",
+  "cost=7 3 3 3 3"
+ ],
+ [
+  "Protect matrix capacity",
+  "cost=7 0 2 1 3"
+ ],
+ [
+  "Supply the source",
+  "cost=7 0 2 1 3"
+ ],
+ [
+  "Skip whitespace",
+  "14"
+ ],
+ [
+  "Match without backtracking",
+  "14"
+ ],
+ [
+  "Keep the first failure",
+  "14"
+ ],
+ [
+  "Check the evaluation range",
+  "14"
+ ],
+ [
+  "Delegate a nested expression",
+  "14"
+ ],
+ [
+  "Consume a decimal literal",
+  "14"
+ ],
+ [
+  "Widen before multiplying",
+  "6"
+ ],
+ [
+  "Stop before dividing",
+  "14"
+ ],
+ [
+  "Start with a product",
+  "14"
+ ],
+ [
+  "Fold left",
+  "14"
+ ],
+ [
+  "Reject trailing tokens",
+  "14"
+ ],
+ [
+  "Report a human column",
+  "14"
+ ],
+ [
+  "Translate an index",
+  "used=8 1=5"
+ ],
+ [
+  "Protect record metadata",
+  "used=3 1=5 2=20"
+ ],
+ [
+  "Enforce log capacity",
+  "used=3 1=5 2=20"
+ ],
+ [
+  "Publish last",
+  "used=0"
+ ],
+ [
+  "Represent deletion",
+  "used=3 1=5 2=20"
+ ],
+ [
+  "Update the correct key",
+  "used=3 1=1 2=2"
+ ],
+ [
+  "Recognize a torn tail",
+  "used=4 1=5 2=30"
+ ],
+ [
+  "Validate a record",
+  "used=3 1=5 2=20"
+ ],
+ [
+  "Choose the latest record",
+  "used=3 1=5 2=20"
+ ],
+ [
+  "Simulate a media error",
+  "used=3 1=5 2=20"
+ ],
+ [
+  "Choose the commit policy",
+  "used=4 1=5 2=30"
+ ],
+ [
+  "Report live entries",
+  "used=3 1=5 2=20"
+ ],
+ [
+  "Choose the product width",
+  "100 200 100 0 0 peak=200 clips=0 energy=60000"
+ ],
+ [
+  "Round both signs",
+  "100 200 100 0 0 peak=200 clips=0 energy=60000"
+ ],
+ [
+  "Clip the upper rail",
+  "100 200 100 0 0 peak=200 clips=0 energy=60000"
+ ],
+ [
+  "Clip the lower rail",
+  "100 200 100 0 0 peak=200 clips=0 energy=60000"
+ ],
+ [
+  "Wrap negative offsets",
+  "400 0 0 0 0 peak=400 clips=0 energy=160000"
+ ],
+ [
+  "Insert the newest input",
+  "100 0 0 0 0 peak=100 clips=0 energy=10000"
+ ],
+ [
+  "Multiply and accumulate",
+  "100 100 100 0 0 peak=100 clips=0 energy=30000"
+ ],
+ [
+  "Normalize the gain",
+  "133 266 133 0 0 peak=266 clips=0 energy=106134"
+ ],
+ [
+  "Measure either polarity",
+  "100 200 100 0 0 peak=200 clips=0 energy=60000"
+ ],
+ [
+  "Accumulate energy",
+  "100 200 100 0 0 peak=200 clips=0 energy=400"
+ ],
+ [
+  "Remove the bias",
+  "100 200 100 0 0 peak=200 clips=0 energy=60000"
+ ],
+ [
+  "Place the output limiter",
+  "100 200 100 0 0 peak=200 clips=0 energy=60000"
+ ],
+ [
+  "Prove the mask works",
+  "abcdef lost=0"
+ ],
+ [
+  "Wrap the cursor",
+  "abcdef lost=0"
+ ],
+ [
+  "Observe released storage",
+  "abcdef lost=0"
+ ],
+ [
+  "Reserve the empty slot",
+  " lost=6"
+ ],
+ [
+  "Publish a payload",
+  "abcdef lost=0"
+ ],
+ [
+  "Acquire an entry",
+  "abcdef lost=0"
+ ],
+ [
+  "Copy before releasing",
+  "\u0000\u0000\u0000\u0000\u0000\u0000 lost=0"
+ ],
+ [
+  "Release a slot",
+  "abcdef lost=0"
+ ],
+ [
+  "Detect failed admission",
+  "abcdef lost=6"
+ ],
+ [
+  "Count dropped bytes",
+  "abcdef lost=0"
+ ],
+ [
+  "Drain queued bytes",
+  "abc lost=0"
+ ],
+ [
+  "Route received data",
+  "abcdef lost=0"
+ ],
+ [
+  "Position the address",
+  "TX48 TX01 RESTART TX49 ACK pending"
+ ],
+ [
+  "Set the direction",
+  "TX90 TX01 RESTART TX90 ACK pending"
+ ],
+ [
+  "Change phase",
+  ""
+ ],
+ [
+  "Restart the timeout",
+  "ABORT"
+ ],
+ [
+  "Compute elapsed ticks",
+  "TX90 TX01 RESTART TX91 ACK pending"
+ ],
+ [
+  "Fail on timeout or NACK",
+  "TX90 TX01 RESTART TX91 ACK pending"
+ ],
+ [
+  "Select the write phase",
+  "TX91 TX01 RESTART TX91 ACK pending"
+ ],
+ [
+  "Wait for restart completion",
+  "TX90 TX01 RESTART ABORT"
+ ],
+ [
+  "Place the first byte",
+  "TX90 TX01 RESTART TX91 ACK pending"
+ ],
+ [
+  "Merge the second byte",
+  "TX90 TX01 RESTART TX91 ACK pending"
+ ],
+ [
+  "Advance simulated time",
+  "TX90 TX01 RESTART TX91 ACK pending"
+ ],
+ [
+  "Convert a Q8 measurement",
+  "TX90 TX01 RESTART TX91 ACK pending"
+ ],
+ [
+  "Reserve a halfword",
+  "00 r0=00000003 N0 Z0\n02 r0=00000008 N0 Z0\n04 r0=00000000 N0 Z1"
+ ],
+ [
+  "Split the high byte",
+  "fault@0"
+ ],
+ [
+  "Assemble a halfword",
+  "fault@0"
+ ],
+ [
+  "Advance the PC",
+  "00 r0=00000003 N0 Z0\n04 r0=FFFFFFFB N1 Z0"
+ ],
+ [
+  "Select the opcode",
+  "fault@0"
+ ],
+ [
+  "Select a low register",
+  "00 r3=00000003 N0 Z0\n02 r5=00000005 N0 Z0\n04 r0=FFFFFFF8 N1 Z0"
+ ],
+ [
+  "Preserve the old operand",
+  "00 r0=00000003 N0 Z0\n02 r0=00000005 N0 Z0\n04 r0=FFFFFFFD N1 Z0"
+ ],
+ [
+  "Model underflow",
+  "00 r0=00000003 N0 Z0\n02 r0=00000008 N0 Z0\n04 r0=00000000 N0 Z1"
+ ],
+ [
+  "Refresh Z on every operation",
+  "00 r0=00000003 N0 Z0\n02 r0=00000008 N0 Z0\n04 r0=00000000 N0 Z0"
+ ],
+ [
+  "Select the sign bit",
+  "00 r0=00000003 N0 Z0\n02 r0=00000008 N0 Z0\n04 r0=00000000 N0 Z1"
+ ],
+ [
+  "Save the fetch address",
+  "00 r0=00000003 N0 Z0\n00 r0=00000008 N0 Z0\n00 r0=00000000 N0 Z1"
+ ],
+ [
+  "Reject unknown encodings",
+  "00 r0=00000000 N0 Z0\n02 r0=00000000 N0 Z0\n04 r0=00000000 N0 Z0"
+ ],
+ [
+  "Validate timing constraints",
+  "ABB.A.BBA... busy=7 switches=2\nA finished=3 missed=0\nB finished=2 missed=0"
+ ],
+ [
+  "Represent idle startup",
+  "ABB.A.BBA... busy=7 switches=2\nA finished=3 missed=0\nB finished=2 missed=0"
+ ],
+ [
+  "Set the absolute deadline",
+  "ABB.A.B.A... busy=6 switches=1\nA finished=3 missed=0\nB finished=1 missed=1"
+ ],
+ [
+  "Schedule the next release",
+  "ABB.ABB.A.BB busy=9 switches=2\nA finished=3 missed=0\nB finished=3 missed=0"
+ ],
+ [
+  "Identify overdue work",
+  "ABB.A.BBA... busy=7 switches=2\nA finished=3 missed=0\nB finished=2 missed=0"
+ ],
+ [
+  "Discard the late job",
+  "ABB.A.BBA... busy=7 switches=2\nA finished=3 missed=0\nB finished=2 missed=0"
+ ],
+ [
+  "Filter ready jobs",
+  "ABB.A.BBA... busy=7 switches=2\nA finished=3 missed=0\nB finished=2 missed=0"
+ ],
+ [
+  "Break ties predictably",
+  "ABB.A.BBA... busy=7 switches=2\nA finished=3 missed=0\nB finished=2 missed=0"
+ ],
+ [
+  "Count active transitions",
+  "ABB.A.BBA... busy=7 switches=8\nA finished=3 missed=0\nB finished=2 missed=0"
+ ],
+ [
+  "Commit a completed job",
+  "ABB.A.BBA... busy=7 switches=2\nA finished=0 missed=0\nB finished=0 missed=0"
+ ],
+ [
+  "Order deadline processing",
+  "ABB.A.BBA... busy=7 switches=2\nA finished=3 missed=0\nB finished=2 missed=0"
+ ],
+ [
+  "Measure utilization",
+  "ABB.A.BBA... busy=12 switches=2\nA finished=3 missed=0\nB finished=2 missed=0"
+ ],
+ [
+  "Mark pages absent",
+  "42 42 42 42 faults=0 writes=0"
+ ],
+ [
+  "Mark frames available",
+  "8 16 24 42 faults=5 writes=1"
+ ],
+ [
+  "Rotate the hand",
+  "8 16 24 42 faults=5 writes=1"
+ ],
+ [
+  "Grant a second chance",
+  "8 16 24 42 faults=5 writes=1"
+ ],
+ [
+  "Write to backing storage",
+  "8 16 24 0 faults=5 writes=1"
+ ],
+ [
+  "Invalidate the old translation",
+  "8 16 24 24 faults=4 writes=1"
+ ],
+ [
+  "Retire the victim",
+  "8 16 24 24 faults=4 writes=0"
+ ],
+ [
+  "Install the mapping",
+  "8 16 24 42 faults=5 writes=1"
+ ],
+ [
+  "Extract the page number",
+  "42 42 42 42 faults=1 writes=0"
+ ],
+ [
+  "Select a byte",
+  "8 16 24 42 faults=5 writes=1"
+ ],
+ [
+  "Communicate access type",
+  "8 16 24 0 faults=5 writes=0"
+ ],
+ [
+  "Store through the translation",
+  "8 16 24 0 faults=5 writes=1"
+ ],
+ [
+  "Compute a row address",
+  "............\n.AAAAAAAAAA.\n..AAAAAAAA..\n...AAAAAA...\n...AAAAA....\n....AAA.....\n.....A......\n.....A......"
+ ],
+ [
+  "Initialize depth",
+  "............\n............\n............\n............\n............\n............\n............\n............"
+ ],
+ [
+  "Form a relative vector",
+  "............\n............\n............\n............\n............\n............\n............\n............"
+ ],
+ [
+  "Evaluate a determinant",
+  "............\n.AAAAAAAAAA.\n............\n............\n............\n............\n............\n............"
+ ],
+ [
+  "Close the polygon",
+  "............\n.A........A.\n.A..........\n.AA.........\n.AAA........\n.AAA........\n.AAAA.......\n.AAAAA......"
+ ],
+ [
+  "Accept reverse winding",
+  "............\n.AAAAAAAAAA.\n..AAAAAAAA..\n...AAAAAA...\n...AAAAA....\n....AAA.....\n.....A......\n.....A......"
+ ],
+ [
+  "Reject hidden fragments",
+  "............\n.AAAAAAAAAA.\n..AAAAAAAA..\n...AAAAAA...\n...AAAAA....\n....AAA.....\n.....A......\n.....A......"
+ ],
+ [
+  "Commit the visible pair",
+  "............\n.AAAAAAAAAA.\n..AAAAAAAA..\n...AAAAAA...\n...AAAAA....\n....AAA.....\n.....A......\n.....A......"
+ ],
+ [
+  "Discard degenerate geometry",
+  "............\n.AAAAAAAAAA.\n..AAAAAAAA..\n...AAAAAA...\n...AAAAA....\n....AAA.....\n.....A......\n.....A......"
+ ],
+ [
+  "Clamp an inclusive bound",
+  "............\n.AAAAAAAAAA.\n..AAAAAAAA..\n...AAAAAA...\n...AAAAA....\n....AAA.....\n.....A......\n.....A......"
+ ],
+ [
+  "Composite the scene",
+  "............\n............\n............\n............\n............\n............\n............\n............"
+ ],
+ [
+  "Present the visible span",
+  "............\n............\n............\n............\n............\n............\n............\n............"
+ ],
+ [
+  "Address rectangular data",
+  "errors=12 sum=36 loads=96 stores=12 phases=12"
+ ],
+ [
+  "Zero-pad the boundary",
+  "errors=0 sum=27 loads=96 stores=12 phases=12"
+ ],
+ [
+  "Use the shared dimension",
+  "errors=11 sum=27 loads=96 stores=12 phases=12"
+ ],
+ [
+  "Walk one column",
+  "errors=12 sum=27 loads=96 stores=12 phases=12"
+ ],
+ [
+  "Load the left tile",
+  "errors=11 sum=-96 loads=96 stores=12 phases=12"
+ ],
+ [
+  "Load the right tile",
+  "errors=12 sum=24 loads=96 stores=12 phases=12"
+ ],
+ [
+  "Advance a complete phase",
+  "errors=12 sum=42 loads=160 stores=12 phases=20"
+ ],
+ [
+  "Accumulate partial products",
+  "errors=12 sum=-32 loads=96 stores=12 phases=12"
+ ],
+ [
+  "Exclude padding lanes",
+  "errors=0 sum=27 loads=96 stores=12 phases=12"
+ ],
+ [
+  "Write a lane’s result",
+  "errors=12 sum=-4 loads=96 stores=12 phases=12"
+ ],
+ [
+  "Launch each block",
+  "errors=8 sum=-30 loads=96 stores=16 phases=12"
+ ],
+ [
+  "Verify every output",
+  "errors=0 sum=27 loads=96 stores=12 phases=12"
+ ]
+]

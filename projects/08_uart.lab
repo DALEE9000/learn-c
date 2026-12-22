@@ -1,0 +1,87 @@
+@Interrupt-driven UART¦11,13,29¦Model a UART interrupt feeding a single-producer single-consumer queue. Lowercase bytes arrive from hardware, a dot polls one byte and a slash drains pending bytes. This deterministic driver exercises ordering logic on one thread.
+>ab.cd/ef/
+>abcdefghi...z/
+>...a.b.c.d.
+>ab/cd/ef/gh/
+#include <stdio.h>
+#include <stdbool.h>
+#include <stdint.h>
+#include <stdatomic.h>
+
+enum { CAP=8, MASK=CAP-1 };
+typedef struct {
+    uint8_t data[CAP];
+    atomic_uint head;
+    atomic_uint tail;
+    atomic_uint lost;
+} Queue;
+
+# Power-of-two rings¦A queue separates the arrival rate from the processing rate. The producer owns head, the consumer owns tail. One unused slot distinguishes full from empty.¦You connected a bit trick to a capacity invariant.
+?Prove the mask works¦A positive power of two has one set bit. Subtracting one fills the lower bits, so AND with the original gives zero. A capacity of one would leave no usable slot.¦Assert CAP is at least two and that CAP AND MASK is zero.¦CAP MASK & &&
+static_assert(«CAP==8↦CAP>=2 && (CAP & MASK)==0», "invalid ring size");
+
+static unsigned next(unsigned position) {
+?Wrap the cursor¦Bitwise AND keeps only the low index bits when the capacity is a power of two. At position seven the increment gives eight, whose low three bits are zero.¦Advance position by one and mask it with MASK.¦position + & MASK
+    return «(position+1)%4↦(position+1)&MASK»;
+}
+
+# Producer synchronization¦Only the producer modifies head, so it can inspect its own cursor with relaxed ordering. Before reusing storage it must observe the consumer’s release of tail.¦You identified which cursor is private to one writer and which observation synchronizes reuse.
+static bool push(Queue *q, uint8_t value) {
+    unsigned h=atomic_load_explicit(&q->head,memory_order_relaxed);
+    unsigned after=next(h);
+?Observe released storage¦An acquire load of tail pairs with the consumer’s release. If the consumer has advanced, its prior slot read must be complete before the producer overwrites that position.¦Load q’s tail using atomic_load_explicit and acquire ordering.¦atomic_load_explicit tail memory_order_acquire
+    unsigned t=«atomic_load(&q->tail)↦atomic_load_explicit(&q->tail,memory_order_acquire)»;
+?Reserve the empty slot¦A full queue has no writable slot that would leave the cursors distinct. Returning immediately avoids blocking in an interrupt. Handle the loss separately from the normal path.¦Reject a push when after equals t.¦after == t
+    if («h==t↦after==t») return false;
+    q->data[h]=value;
+# Publishing queue entries¦The payload itself is ordinary memory. A release store after the write and an acquire load before the corresponding read let the consumer see a fully initialized slot.¦You made the ordering of the payload and cursor explicit in both directions.
+?Publish a payload¦Publishing head before writing data would allow a reader to observe availability too early. Put the store after the byte assignment. A relaxed store alone lacks this publication guarantee.¦Store after into head with explicit release ordering.¦atomic_store_explicit head after memory_order_release
+    «atomic_store(&q->head,after);↦atomic_store_explicit(&q->head,after,memory_order_release);»
+    return true;
+}
+
+static bool pop(Queue *q, uint8_t *out) {
+    unsigned t=atomic_load_explicit(&q->tail,memory_order_relaxed);
+?Acquire an entry¦If head still equals tail, no byte is available. Reading the published head with acquire ordering makes earlier payload writes visible when this load observes that publication.¦Acquire the producer’s head with an explicit atomic load.¦atomic_load_explicit head memory_order_acquire
+    unsigned h=«atomic_load(&q->head)↦atomic_load_explicit(&q->head,memory_order_acquire)»;
+    if (t==h) return false;
+# Consumer handoff¦The consumer must finish copying a byte out before advertising free space. Returning a pointer into a released slot would let the producer change the value while a client still uses it.¦You can explain why a safe queue API returns an owned byte here.
+?Copy before releasing¦The next readable slot belongs to tail. The producer may already be using the head slot for a future byte. Write the selected byte through the caller’s output pointer.¦Copy data at t through out.¦* out data t =
+    «*out=0;↦*out=q->data[t];»
+?Release a slot¦After the copy the consumer has no remaining interest in that slot. Publishing next(t) with release ordering lets the producer safely reclaim it.¦Store next(t) into tail with explicit release ordering.¦atomic_store_explicit tail next memory_order_release
+    «atomic_store(&q->tail,next(t));↦atomic_store_explicit(&q->tail,next(t),memory_order_release);»
+    return true;
+}
+
+# Interrupt overload¦Our loss policy drops the newest byte and tracks every drop. Real interrupt use requires a platform where the selected atomics are safe for that interrupt context. Verify lock freedom and hardware guarantees on the target.¦You made overload observable without blocking a producer.
+static void on_rx(Queue *q, uint8_t byte) {
+?Detect failed admission¦An interrupt handler should avoid slow output and unbounded work. Attempt one push. Enter the loss path only on failure so the metric represents actual discarded bytes.¦Negate the result of push using q and byte.¦push ! byte q
+    if («push(q,byte)↦!push(q,byte)») {
+?Count dropped bytes¦The counter is independent of the payload. An atomic increment prevents lost updates, while relaxed ordering avoids implying that the count publishes other data.¦Increment lost with atomic_fetch_add_explicit using relaxed ordering.¦atomic_fetch_add_explicit lost memory_order_relaxed
+        «atomic_store(&q->lost,1);↦atomic_fetch_add_explicit(&q->lost,1,memory_order_relaxed);»
+    }
+}
+
+# Event replay¦A repeatable event trace helps distinguish queue capacity bugs from scheduling problems. A dot consumes at most one byte. The drain operation stops on the first empty result. Actual timing and data races require separate tests on the target.¦You built a deterministic harness for interrupt behavior. Predict exactly which byte disappears on overflow.
+static bool poll(Queue *q) {
+    uint8_t b;
+    if (!pop(q,&b)) return false;
+    putchar(b);
+    return true;
+}
+
+int main(void) {
+    Queue q={0};
+    int cmd;
+    while ((cmd=getchar())!=EOF) {
+        if (cmd=='.') poll(&q);
+        else if (cmd=='/') {
+?Drain queued bytes¦Each successful poll consumes a byte. A loop that ignores the return value can spin forever after the last one. Compare a single poll with a full drain under a burst of arrivals.¦Use a while loop to poll until the queue is empty.¦while poll &
+            «poll(&q);↦while (poll(&q)) {}»
+        } else if (cmd>='a' && cmd<='z') {
+?Route received data¦The interrupt adapter owns loss accounting. Calling push directly from the trace driver would bypass that policy. The event filter has already restricted input to lowercase letters.¦Deliver cmd to on_rx with the address of q.¦on_rx cmd &
+            «push(&q,cmd);↦on_rx(&q,(uint8_t)cmd);»
+        }
+    }
+    printf(" lost=%u\n",atomic_load(&q.lost));
+}

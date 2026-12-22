@@ -1,0 +1,101 @@
+@Telemetry intake¦4,7,16¦This logger accepts channel:value lines from a serial bridge. Follow a record from the reader through validation to the summary. One bad reading must never contaminate the next one.
+>1:23§2:17§1:16§x:9§
+>0:0§0:999§1:1000§3:42§2:4a§
+>1:9§12345678901234567890123§2:90
+>0:7§0:7§2:7§
+#include <stdio.h>
+#include <ctype.h>
+#include <string.h>
+#include <stdbool.h>
+
+enum { CHANNELS = 3, CAP = 16, MAX_VALUE = 999 };
+typedef enum { END, OK, LONG_LINE } Status;
+typedef struct { int channel, value; } Reading;
+typedef struct { unsigned count, sum; int peak; } Stats;
+
+# Stream framing¦A byte stream has no built-in record boundaries. The reader must agree with the sender about delimiters, capacity and the fate of an incomplete final record.¦You gave the parser a dependable boundary. Every later function benefits from that decision.
+static Status read_line(FILE *in, char *s) {
+?Read a bounded line¦The buffer holds at most fifteen characters and a terminator. A smaller read limit can split a perfectly valid record before the delimiter. Try a record with a three-digit value.¦Pass the full buffer capacity to fgets.¦CAP
+    if (!fgets(s, «4↦CAP», in)) return END;
+    char *nl = strchr(s, '\n');
+    if (nl) {
+?Strip the delimiter¦strchr returns a pointer into the buffer. Replacing the delimiter with zero means the numeric parser sees exactly the field. An unchanged newline would look like trailing junk.¦Write a null character through nl.¦* nl =
+        «(void)nl;↦*nl = '\0';»
+        return OK;
+    }
+    int c = fgetc(in);
+    if (c == EOF || c == '\n') return OK;
+    while (c != EOF && c != '\n') c = fgetc(in);
+    return LONG_LINE;
+}
+
+# Decimal fields¦Process one character at a time so malformed values are rejected before they reach the statistics. The accumulator always represents the prefix consumed so far.¦You turned a string of unknown quality into a number with a proven upper bound.
+static bool decimal(const char *s, int *result) {
+    int value = 0;
+    if (!*s) return false;
+    while (*s) {
+?Check the character domain¦A char can be negative when a byte has its high bit set. Convert to unsigned char before promotion to int for ctype. Advancing the cursor once per iteration avoids reading the same digit forever.¦Reject non-digits with isdigit before subtracting the character zero.¦isdigit
+        unsigned char c = (unsigned char)*s++;
+        if («c == ' '↦!isdigit(c)») return false;
+        int digit = c - '0';
+?Bound the next multiply¦We want ten times the old value plus the new digit to fit. Rearrange the inequality before doing arithmetic. Checking only the old value misses a fourth digit.¦Check value against the remaining range divided by ten, accounting for digit.¦MAX_VALUE digit - / value
+        if («value > MAX_VALUE↦value > (MAX_VALUE - digit) / 10») return false;
+        value = value * 10 + digit;
+    }
+    *result = value;
+    return true;
+}
+
+# Record contracts¦The grammar here is deliberately strict. One decimal channel, a colon and one or more digits make a reading. Keeping grammar separate from storage makes each easier to test.¦You wrote a parser whose caller can trust every successful result.
+static bool parse(const char *s, Reading *out) {
+?Validate the separator¦Short-circuit evaluation matters for the empty string. We read s[1] only after confirming s[0] is a digit. Try changing a colon to a space in Input.¦Require a colon at offset one by rejecting any other separator.¦s !=
+    if (!isdigit((unsigned char)s[0]) || «0↦s[1] != ':'») return false;
+    Reading tmp = { .channel = s[0] - '0' };
+?Commit on success¦Parse into a temporary record so a failure never leaves the caller with a partially updated object. The decimal helper needs an address where it can store the converted result.¦Parse the suffix beginning two bytes into s into the temporary value field.¦decimal s tmp value &
+    if (tmp.channel >= CHANNELS || !«decimal(s, &tmp.value)↦decimal(s + 2, &tmp.value)») return false;
+    *out = tmp;
+    return true;
+}
+
+# Online aggregation¦Keep only the state needed to answer the question. A running sum and count allow a mean without retaining the full stream. Assume fewer than a million records for this bounded run.¦You processed a whole stream with fixed storage. Think about how much RAM that saves on a board.
+static void add(Stats *stats, Reading r) {
+?Select per-channel storage¦The caller validated the index before this point. Since stats points to the first entry, adding a channel number advances by complete Stats objects.¦Select the Stats object for r.channel by address.¦stats r channel
+    Stats *slot = «stats↦&stats[r.channel]»;
+    ++slot->count;
+    slot->sum += r.value;
+?Retain the peak¦Samples are nonnegative, so an initial peak of zero is safe. A signed temperature logger would need different initialization. Test a decreasing series to distinguish the last sample from the largest.¦Only overwrite the peak for a larger reading.¦value peak >:<
+    if («true↦r.value > slot->peak») slot->peak = r.value;
+}
+
+# Diagnostic output¦A useful log preserves both the measurement and evidence about the quality of its input. Distinguish a missing channel from one that actually measured zero.¦You are designing output for another engineer to diagnose, even if that engineer is your future self.
+static void report(const Stats *s, unsigned rejected) {
+    for (int i = 0; i < CHANNELS; ++i) {
+?Handle silent channels¦The mean of an empty group is undefined. Skip the group before reaching the division. A channel that received one zero should still appear.¦Continue past channels whose count is zero.¦count continue
+        «if (s[i].sum == 0) continue;↦if (!s[i].count) continue;»
+?Preserve fractional means¦The order of conversion determines whether half units survive. A sum of 39 and a count of two should display 19.5. Check the printed value for channel one.¦Cast the sum to double before dividing by count.¦double sum / count
+        double mean = «s[i].sum / s[i].count↦(double)s[i].sum / s[i].count»;
+        printf("%d n=%u mean=%.1f max=%d\n", i, s[i].count, mean, s[i].peak);
+    }
+    printf("rejected=%u\n", rejected);
+}
+
+# Failure isolation¦The main loop owns the policy for bad input. Reader failures, malformed records and normal end of stream have different meanings. Keep counters outside individual parsing calls.¦You built a complete telemetry pipeline. Try a corrupt line between two good readings and predict the report.
+int main(void) {
+    char line[CAP];
+    Stats stats[CHANNELS] = {0};
+    unsigned rejected = 0;
+    Status result;
+    while ((result = read_line(stdin, line)) != END) {
+        Reading r;
+?Reject oversized records¦An oversized record can begin with a plausible number. Reject it based on the reader status even if the stored prefix would pass the parser. The reader has already drained the rest.¦Reject LONG_LINE before attempting parse.¦result LONG_LINE ||
+        if («↦result == LONG_LINE || »!parse(line, &r)) {
+            ++rejected;
+            continue;
+        }
+?Connect the accumulator¦Once parse succeeds, r owns two values independent of the reusable line buffer. Passing the stats array lets add mutate the persistent totals. Resetting it inside the loop would lose prior records.¦Pass the array and accepted record to add once.¦add stats r
+        «(void)r;↦add(stats, r);»
+    }
+    if (ferror(stdin)) return 1;
+    report(stats, rejected);
+    return 0;
+}
