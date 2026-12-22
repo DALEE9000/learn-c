@@ -1,4 +1,4 @@
-import examples from './examples.json'
+import examples from '../course/examples.json'
 const safe=s=>String(s).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;')
 export function reading(l){
  if(l.id===0)return `<div class="reading">

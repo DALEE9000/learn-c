@@ -1,11 +1,11 @@
-import {glossary} from './vocabulary.js'
+import {glossary} from '../src/vocabulary.js'
 import {readFileSync} from 'node:fs'
-import walkthroughs from './walkthroughs.json' with {type:'json'}
-import {lessons,chapters,sequence} from './course.mjs'
+import walkthroughs from '../course/walkthroughs.json' with {type:'json'}
+import {lessons,chapters,sequence} from '../course/course.mjs'
 import {createCompiler} from '@live-codes/clang-wasm'
-import {checkMethod,casesFor} from './grade.mjs'
+import {checkMethod,casesFor} from '../src/grade.mjs'
 import assert from 'node:assert/strict'
-const reading=readFileSync('field.lab','utf8').trim().split(/\r?\n/)
+const reading=readFileSync('course/field.lab','utf8').trim().split(/\r?\n/)
 assert.equal(reading.length,lessons.length)
 assert.equal(walkthroughs.length,lessons.filter(l=>!l.project).length)
 for(const l of lessons){

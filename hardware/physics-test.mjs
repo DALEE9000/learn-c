@@ -54,8 +54,8 @@ assert.ok(trial('ram',{age:60}).margin<trial('ram',{age:0}).margin)
 let sum=0
 for(let j=0;j<1200;j++)sum+=trial('panel',{},(j+.5)/120000).current
 close(sum/1200,trial('panel',{}).avg)
-const stories=readFileSync('readings.lab','utf8').trim().split(/\r?\n/)
-const examples=JSON.parse(readFileSync('examples.json'))
+const stories=readFileSync('course/readings.lab','utf8').trim().split(/\r?\n/)
+const examples=JSON.parse(readFileSync('course/examples.json'))
 assert.equal(stories.length,data.labs.length)
 for(const [i,r] of stories.entries()){
  const [key,title,...story]=r.split('¦')

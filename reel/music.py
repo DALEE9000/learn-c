@@ -93,7 +93,7 @@ for j in range(18):
 for tm in [0,2,6,8.5,12,14,16,18]:
     t=np.arange(16000)/S
     put(kit,tm,noise(t,5800)*np.exp(-t/.083),.062,.12)
-rate,chime=read('../Success chime.wav')
+rate,chime=read('Success chime.wav')
 assert rate==S
 put(mix,4.5,chime.astype(float)/32768,1.65)
 def delay(a,seconds,amp):

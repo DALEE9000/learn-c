@@ -1,10 +1,10 @@
 import fs from 'node:fs'
 import assert from 'node:assert/strict'
 import {chromium} from 'playwright'
-import {lessons} from '../course.mjs'
-import drills from '../drills.json' with {type:'json'}
+import {lessons} from '../course/course.mjs'
+import drills from '../course/drills.json' with {type:'json'}
 process.env.LEARN_C_PORT='4386'
-await import('../server.mjs')
+await import('../scripts/server.mjs')
 const browser=await chromium.launch({channel:'chrome',args:['--no-sandbox']})
 try{
  const p=await browser.newPage({viewport:{width:560,height:560},deviceScaleFactor:4.25})

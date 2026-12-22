@@ -1,8 +1,8 @@
 import {build} from 'esbuild'
 import {copyFileSync,cpSync} from 'node:fs'
-import {makeDrills} from './drills.mjs'
-import {program} from './hardware/program.js'
-import data from './hardware/traces.json' with {type:'json'}
+import {makeDrills} from '../course/drills.mjs'
+import {program} from '../hardware/program.js'
+import data from '../hardware/traces.json' with {type:'json'}
 // Publish only the two worked rows in the reader. Load WebGL and the full
 // input sweep when the reader visits Hardware.
 const examples=data.labs.map(s=>{
@@ -14,9 +14,9 @@ const examples=data.labs.map(s=>{
  const second=other??s.min+Math.floor(s.samples.findIndex((n,k)=>k%2&&n===s.goal)/2)
  return {captions:s.captions,names:s.names,rows:[first,row(second)],lines:program(s,s.value)}
 })
-writeFileSync('examples.json',JSON.stringify(examples))
-writeFileSync('drills.json',JSON.stringify(makeDrills(data.labs)))
-await build({entryPoints:['app.js','runner.js','hardware.js'],bundle:true,loader:{'.lab':'text'},outdir:'public',format:'esm',minify:true,external:['node:*','/hardware.js']})
+writeFileSync('course/examples.json',JSON.stringify(examples))
+writeFileSync('course/drills.json',JSON.stringify(makeDrills(data.labs)))
+await build({entryPoints:['src/app.js','src/runner.js','src/hardware.js'],bundle:true,loader:{'.lab':'text'},outdir:'public',format:'esm',minify:true,external:['node:*','/hardware.js']})
 cpSync('node_modules/@live-codes/clang-wasm/assets','public/clang',{recursive:true,filter:p=>!p.includes('objective-c')})
 copyFileSync('node_modules/@fontsource-variable/inter/files/inter-latin-wght-normal.woff2','public/inter.woff2')
 copyFileSync('node_modules/@fontsource/jetbrains-mono/files/jetbrains-mono-latin-400-normal.woff2','public/mono.woff2')

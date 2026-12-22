@@ -1,4 +1,4 @@
-import {lessons} from './course.mjs'
+import {lessons} from '../course/course.mjs'
 import {createCompiler} from '@live-codes/clang-wasm'
 import {writeFileSync} from 'node:fs'
 const cc=await createCompiler('c')
@@ -12,5 +12,5 @@ for(const l of lessons){
  const got=r.stdout.trimEnd()
  results.push([l.title,got])
 }
-writeFileSync('walkthroughs.json',JSON.stringify(results,null,1)+'\n')
+writeFileSync('course/walkthroughs.json',JSON.stringify(results,null,1)+'\n')
 console.log(results.length+' tutorial outputs')

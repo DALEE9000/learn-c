@@ -1,10 +1,10 @@
 import {chromium} from 'playwright'
 import assert from 'node:assert/strict'
-import {lessons} from './course.mjs'
-import drills from './drills.json' with {type:'json'}
+import {lessons} from '../course/course.mjs'
+import drills from '../course/drills.json' with {type:'json'}
 if (!process.env.USE_RUNNING_COURSE) {
  process.env.LEARN_C_PORT||='4378'
- await import('./server.mjs')
+ await import('../scripts/server.mjs')
 }
 const host='http://127.0.0.1:'+(process.env.LEARN_C_PORT||4377)
 const browser=await chromium.launch({channel:'chrome',args:['--no-sandbox']})

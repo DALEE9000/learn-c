@@ -2,7 +2,7 @@ import {program} from './program.js'
 import fs from 'node:fs'
 import assert from 'node:assert/strict'
 import {createCompiler} from '@live-codes/clang-wasm'
-import {chapters,lessons,sequence} from '../course.mjs'
+import {chapters,lessons,sequence} from '../course/course.mjs'
 
 const here=file=>new URL(file,import.meta.url)
 const read=file=>fs.readFileSync(here(file),'utf8').trim().split(/\r?\n/).filter(Boolean)

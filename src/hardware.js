@@ -1,10 +1,10 @@
 import {createIcons,Cpu,X,Play,Pause,RotateCcw,ChevronLeft,ChevronRight,ZoomIn,ZoomOut,Scan,Orbit,Maximize2,Minimize2,CodeXml,ArrowDownToLine} from 'lucide'
-import {motionFor} from './hardware/lab-motion.js'
-import {fanBench} from './hardware/fan.js'
-import {program} from './hardware/program.js'
-import {scenes,labs,order} from './hardware/traces.json'
-import {studio} from './hardware/studio.js'
-import {bits,clamp,hex} from './hardware/kit.js'
+import {motionFor} from '../hardware/lab-motion.js'
+import {fanBench} from '../hardware/fan.js'
+import {program} from '../hardware/program.js'
+import {scenes,labs,order} from '../hardware/traces.json'
+import {studio} from '../hardware/studio.js'
+import {bits,clamp,hex} from '../hardware/kit.js'
 
 const models={
  terminal:['Serial console','A board monitor shows each low byte on the LEDs and OLED. A printable final byte becomes a glyph. The board repeats the byte as a slowed 8N1 serial frame. Watch for the low start bit.'],
@@ -26,7 +26,7 @@ const duration=18
 const lineTime=duration/3
 const catalog=[...scenes,...order.map(id=>labs[id])]
 const options=group=>group.map(s=>`<option value="${catalog.indexOf(s)+1}">${num(s.id)}${s.number?'.'+s.number:''} · ${safe(s.number?s.title:s.chapter)}</option>`).join('')
-export {mountBench} from './hardware/bench.js'
+export {mountBench} from '../hardware/bench.js'
 export function mountLab(slot,lesson,progress){
  const home=scenes.length+labs[lesson].order+1
  const popup=document.createElement('dialog')

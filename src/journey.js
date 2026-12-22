@@ -1,6 +1,6 @@
-import drills from './drills.json' with {type:'json'}
-import chapters from './readings.lab'
-import goals from './components.lab'
+import drills from '../course/drills.json' with {type:'json'}
+import chapters from '../course/readings.lab'
+import goals from '../course/components.lab'
 
 const briefs=new Map(goals.trim().split(/\r?\n/).map(row=>{
  const [id,...parts]=row.split('¦')

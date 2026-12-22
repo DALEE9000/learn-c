@@ -2,7 +2,7 @@ import http from 'node:http'
 import fs from 'node:fs'
 import path from 'node:path'
 import {fileURLToPath} from 'node:url'
-const base=fileURLToPath(new URL('./public/',import.meta.url))
+const base=fileURLToPath(new URL('../public/',import.meta.url))
 const port=Number(process.env.LEARN_C_PORT||4377)
 http.createServer((req,res)=>{
  let name=req.url.split('?')[0].slice(1)||'index.html'

@@ -12,14 +12,17 @@
     "three": "^0.180.0"
   },
   "scripts": {
-    "build": "node build.mjs",
-    "course": "node compile-projects.mjs && node compile-walkthroughs.mjs && node hardware/compile.mjs && node build.mjs",
-    "hardware": "node hardware/compile.mjs && node build.mjs",
+    "build": "node scripts/build.mjs",
+    "course": "node scripts/compile-projects.mjs && node scripts/compile-walkthroughs.mjs && node hardware/compile.mjs && node scripts/build.mjs",
+    "hardware": "node hardware/compile.mjs && node scripts/build.mjs",
     "test:hardware": "node hardware/test.mjs",
     "test:physics": "node hardware/physics-test.mjs",
-    "build:windows": "node build.mjs && node desktop/build.mjs",
-    "start": "node server.mjs",
-    "test": "node verify.mjs"
+    "build:windows": "node scripts/build.mjs && node desktop/build.mjs",
+    "start": "node scripts/server.mjs",
+    "test": "node tests/verify.mjs",
+    "test:browser": "node tests/browser-test.mjs",
+    "test:drills": "node tests/verify-drills.mjs",
+    "test:journey": "node tests/verify-journey.mjs"
   },
   "type": "module"
 }

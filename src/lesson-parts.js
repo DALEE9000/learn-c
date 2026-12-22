@@ -1,6 +1,6 @@
 import {glossary} from './vocabulary.js'
-import field from './field.lab'
-import outputs from './walkthroughs.json'
+import field from '../course/field.lab'
+import outputs from '../course/walkthroughs.json'
 const rows=field.trim().split(/\r?\n/).map((line,n)=>{
  const [id,example,question,correct,other,explanation]=line.split('¦')
  if(Number(id)!==n||!explanation)throw Error('Missing lesson material at '+n)

@@ -1,6 +1,6 @@
 // Each additional exercise has its own editor, hint and compiler cases.
 // First let the learner change an existing line. Then ask them to write it.
-import {program} from './hardware/program.js'
+import {program} from '../hardware/program.js'
 
 const drills={}
 function practice(id,title,task,hint,method,src,output,changes=[],input='',headers='',complete=false){

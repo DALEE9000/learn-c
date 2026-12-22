@@ -1,8 +1,8 @@
 import {build} from 'esbuild'
 import assert from 'node:assert/strict'
-import {lessons} from './course.mjs'
+import {lessons} from '../course/course.mjs'
 // Use the same .lab text loader as the browser bundle.
-const bundle=await build({entryPoints:['journey.js'],write:false,bundle:true,format:'esm',loader:{'.lab':'text'}})
+const bundle=await build({entryPoints:['src/journey.js'],write:false,bundle:true,format:'esm',loader:{'.lab':'text'}})
 const {journey,locate,draftKey,remaining}=await import('data:text/javascript;base64,'+Buffer.from(bundle.outputFiles[0].contents).toString('base64'))
 let pages=0,coding=0,projects=0,parts=0
 for(const l of lessons){

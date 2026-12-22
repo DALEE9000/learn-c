@@ -1,8 +1,8 @@
 import {createCompiler} from '@live-codes/clang-wasm'
-import {makeDrills} from './drills.mjs'
-import data from './hardware/traces.json' with {type:'json'}
-import {casesFor,checkMethod} from './grade.mjs'
-import {lessons} from './course.mjs'
+import {makeDrills} from '../course/drills.mjs'
+import data from '../hardware/traces.json' with {type:'json'}
+import {casesFor,checkMethod} from '../src/grade.mjs'
+import {lessons} from '../course/course.mjs'
 import assert from 'node:assert/strict'
 
 const drills=Object.values(makeDrills(data.labs))

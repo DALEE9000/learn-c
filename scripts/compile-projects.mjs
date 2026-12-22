@@ -1,11 +1,11 @@
 import fs from 'node:fs'
 import {createCompiler} from '@live-codes/clang-wasm'
-import {briefs,synthesize} from './builds.mjs'
+import {briefs,synthesize} from '../course/builds.mjs'
 const projects=[]
 const cc=await createCompiler('c')
-for(const path of fs.readdirSync('projects').sort()){
+for(const path of fs.readdirSync('course/projects').sort()){
  if(!path.endsWith('.lab'))continue
- const [header,...lines]=fs.readFileSync('projects/'+path,'utf8').replace(/^\uFEFF/,'').trim().split(/\r?\n/)
+ const [header,...lines]=fs.readFileSync('course/projects/'+path,'utf8').replace(/^\uFEFF/,'').trim().split(/\r?\n/)
  const [name,depends,context]=header.slice(1).split('¦')
  const p={name,depends:depends.split(',').map(Number),context,chapters:[],tests:[],file:path.replace('.lab','.c')}
  let c,l,code=[],sample=[]
@@ -55,4 +55,4 @@ for(const b of briefs){
  }
  b.tests=cases
 }
-fs.writeFileSync('projects.json',JSON.stringify({projects,briefs},null,2)+'\n')
+fs.writeFileSync('course/projects.json',JSON.stringify({projects,briefs},null,2)+'\n')

@@ -3,7 +3,7 @@ import http from 'node:http'
 import assert from 'node:assert/strict'
 import fs from 'node:fs'
 import path from 'node:path'
-import {lessons} from '../course.mjs'
+import {lessons} from '../course/course.mjs'
 import data from './traces.json' with {type:'json'}
 const base=path.resolve('public')
 const server=http.createServer((req,res)=>{
